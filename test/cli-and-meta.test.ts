@@ -8,6 +8,7 @@ import {
   extractBuffer,
   extractFile,
   isNewerVersion,
+  PACKAGE_VERSION,
   redactText,
   runCli,
 } from "../src/index.js";
@@ -107,7 +108,12 @@ describe("CLI, cross-hints, symlink safety, check-update, and redacted feedback"
 
     const verOut: string[] = [];
     expect(await runCli(["--version"], { stdout: (s) => verOut.push(s), stderr: () => {} })).toBe(0);
-    expect(verOut.join("").trim()).toBe("0.1.0");
+    expect(verOut.join("").trim()).toBe("0.1.1");
+  });
+
+  it("keeps PACKAGE_VERSION in sync with package.json", async () => {
+    const pkg = JSON.parse(await fs.readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    expect(PACKAGE_VERSION).toBe(pkg.version);
   });
 
   it("redacts secrets and local home paths in feedback URLs matching issue templates", async () => {

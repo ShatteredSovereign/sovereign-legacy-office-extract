@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-24)
+
+- Patch release to validate npm OIDC Trusted Publishing with SLSA provenance.
+- CLI `--version` now reports `0.1.1`, matching `package.json`.
+
 ## 0.1.0 (2026-12-24)
 
 - Initial release of `sovereign-legacy-office-extract`.

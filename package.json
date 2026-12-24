@@ -1,6 +1,6 @@
 {
   "name": "sovereign-legacy-office-extract",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dependency-free hardened text extractor for legacy Office (.doc, .xls, .ppt), RTF, and OpenDocument (.odt, .ods, .odp) files in Node.js.",
   "license": "MIT",
   "author": "Tyler Tolbert",
