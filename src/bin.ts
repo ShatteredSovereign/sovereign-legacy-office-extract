@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+/**
+ * Executable CLI entrypoint for sovereign-legacy-office-extract.
+ *
+ * @packageDocumentation
+ */
 import { runCli } from "./cli.js";
 
 const exitCode = await runCli(process.argv.slice(2), {

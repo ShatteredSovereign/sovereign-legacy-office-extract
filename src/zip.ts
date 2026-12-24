@@ -1,3 +1,8 @@
+/**
+ * Bounded, zip-bomb-safe ZIP central-directory reader and entry inflater.
+ *
+ * @packageDocumentation
+ */
 import { inflateRawSync } from "node:zlib";
 import type { ResolvedLimits } from "./types.js";
 
@@ -5,6 +10,7 @@ const EOCD_SIG = 0x06054b50;
 const CD_SIG = 0x02014b50;
 const LFH_SIG = 0x04034b50;
 
+/** Metadata for one central-directory entry in a ZIP archive. */
 export interface ZipEntryMeta {
   readonly name: string;
   readonly compressionMethod: number;
@@ -14,6 +20,7 @@ export interface ZipEntryMeta {
   readonly encrypted: boolean;
 }
 
+/** Parsed ZIP archive handle exposing bounded entry decompression. */
 export interface ZipArchive {
   readonly entries: readonly ZipEntryMeta[];
   hasEntry(name: string): boolean;
@@ -72,7 +79,9 @@ function parseCentralDirectory(req: {
   const cdEnd = cdOffset + cdSize;
   let totalDeclaredUncompressed = 0;
 
-  while (pos + 46 <= cdEnd && entries.length <= limits.maxEntries) {
+  const CD_HEADER_BYTES = 46;
+  const MIN_RATIO_CHECK_BYTES = 1024;
+  while (pos + CD_HEADER_BYTES <= cdEnd && entries.length <= limits.maxEntries) {
     if (view.getUint32(pos, true) !== CD_SIG) {
       return { entries: [], error: "Corrupted ZIP central directory signature." };
     }
@@ -84,7 +93,7 @@ function parseCentralDirectory(req: {
     const extraLen = view.getUint16(pos + 30, true);
     const commentLen = view.getUint16(pos + 32, true);
     const lfhOffset = view.getUint32(pos + 42, true);
-    if (pos + 46 + nameLen > cdEnd) {
+    if (pos + CD_HEADER_BYTES + nameLen > cdEnd) {
       return { entries: [], error: "Truncated ZIP central directory entry." };
     }
     const name = decoder.decode(buf.subarray(pos + 46, pos + 46 + nameLen));
@@ -95,7 +104,7 @@ function parseCentralDirectory(req: {
     if (totalDeclaredUncompressed > limits.maxUncompressedBytes) {
       return { entries: [], error: `ZIP declared uncompressed size exceeds limit (${limits.maxUncompressedBytes} bytes).` };
     }
-    if (uncompSize > 1024 && uncompSize / Math.max(compSize, 1) > limits.maxCompressionRatio) {
+    if (uncompSize > MIN_RATIO_CHECK_BYTES && uncompSize / Math.max(compSize, 1) > limits.maxCompressionRatio) {
       return { entries: [], error: `ZIP entry "${name}" exceeds compression ratio limit (${limits.maxCompressionRatio}x).` };
     }
     entries.push({
@@ -106,7 +115,7 @@ function parseCentralDirectory(req: {
       localHeaderOffset: lfhOffset,
       encrypted: (flags & 0x01) !== 0,
     });
-    pos += 46 + nameLen + extraLen + commentLen;
+    pos += CD_HEADER_BYTES + nameLen + extraLen + commentLen;
   }
   if (entries.length > limits.maxEntries) {
     return { entries: [], error: `ZIP entry count exceeds limit (${limits.maxEntries}).` };
@@ -121,7 +130,8 @@ function inflateEntry(
   remainingBudget: number,
 ): { readonly ok: true; readonly data: Uint8Array } | { readonly ok: false; readonly reason: string } {
   if (meta.encrypted) return { ok: false, reason: `ZIP entry "${meta.name}" is encrypted.` };
-  if (meta.localHeaderOffset + 30 > buf.length) return { ok: false, reason: "ZIP local file header out of bounds." };
+  const LOCAL_HEADER_BYTES = 30;
+  if (meta.localHeaderOffset + LOCAL_HEADER_BYTES > buf.length) return { ok: false, reason: "ZIP local file header out of bounds." };
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   if (view.getUint32(meta.localHeaderOffset, true) !== LFH_SIG) {
     return { ok: false, reason: "Invalid ZIP local file header signature." };
@@ -144,7 +154,8 @@ function inflateEntry(
   }
   try {
     const out = inflateRawSync(slice, { maxOutputLength: remainingBudget });
-    if (out.length > 1024 && out.length / Math.max(slice.length, 1) > limits.maxCompressionRatio) {
+    const MIN_INFLATE_RATIO_BYTES = 1024;
+    if (out.length > MIN_INFLATE_RATIO_BYTES && out.length / Math.max(slice.length, 1) > limits.maxCompressionRatio) {
       return { ok: false, reason: `ZIP entry "${meta.name}" actual decompression ratio exceeds limit (${limits.maxCompressionRatio}x).` };
     }
     return { ok: true, data: out };
@@ -158,7 +169,8 @@ function inflateEntry(
  * Opens a ZIP buffer with strict entry count, path-traversal, size, and ratio guards.
  */
 export function openZip(buf: Uint8Array, limits: ResolvedLimits): ZipOpenOutcome {
-  if (buf.length < 22) return { ok: false, reason: "ZIP buffer too small." };
+  const EOCD_MIN_BYTES = 22;
+  if (buf.length < EOCD_MIN_BYTES) return { ok: false, reason: "ZIP buffer too small." };
   const eocdOff = findEocdOffset(buf);
   if (eocdOff < 0) return { ok: false, reason: "ZIP End of Central Directory not found." };
 

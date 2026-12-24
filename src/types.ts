@@ -1,3 +1,8 @@
+/**
+ * Public TypeScript types, limits, and extraction result contracts.
+ *
+ * @packageDocumentation
+ */
 export type LegacyFormat =
   | "doc"
   | "xls"
@@ -15,6 +20,7 @@ export type ExtractionStatus =
   | "unsupported"
   | "rejected";
 
+/** Optional resource caps bounding memory, sectors, entries, and output size. */
 export interface ExtractLimits {
   readonly maxBytes?: number;
   readonly maxUncompressedBytes?: number;
@@ -29,6 +35,7 @@ export interface ExtractLimits {
   readonly maxOleStreamBytes?: number;
 }
 
+/** Fully populated resource caps with defaults applied. */
 export interface ResolvedLimits {
   readonly maxBytes: number;
   readonly maxUncompressedBytes: number;
@@ -43,6 +50,8 @@ export interface ResolvedLimits {
   readonly maxOleStreamBytes: number;
 }
 
+const BYTES_PER_MIB = 1024 * 1024;
+
 export const DEFAULT_LIMITS: ResolvedLimits = {
   maxBytes: 50 * 1024 * 1024,
   maxUncompressedBytes: 50 * 1024 * 1024,
@@ -54,9 +63,10 @@ export const DEFAULT_LIMITS: ResolvedLimits = {
   maxRowsPerSheet: 100_000,
   maxCellsPerSheet: 500_000,
   maxOleSectors: 262_144,
-  maxOleStreamBytes: 50 * 1024 * 1024,
+  maxOleStreamBytes: 50 * BYTES_PER_MIB,
 };
 
+/** Merge caller-supplied limits with safe default resource caps. */
 export function resolveLimits(limits?: ExtractLimits): ResolvedLimits {
   if (!limits) return DEFAULT_LIMITS;
   return {
@@ -81,22 +91,26 @@ function positiveInt(val: number | undefined, fallback: number): number {
   return Math.floor(val);
 }
 
+/** Options controlling format hints and resource limits for extraction. */
 export interface ExtractOptions {
   readonly fileName?: string;
   readonly limits?: ExtractLimits;
 }
 
+/** Extracted rows and name for a single spreadsheet worksheet. */
 export interface SheetData {
   readonly name: string;
   readonly rows: readonly (readonly string[])[];
   readonly truncated: boolean;
 }
 
+/** Extracted text and index for a single presentation slide. */
 export interface SlideData {
   readonly index: number;
   readonly text: string;
 }
 
+/** Counters and timing metadata recorded during document extraction. */
 export interface ExtractionStats {
   readonly bytesRead: number;
   readonly charsExtracted: number;
@@ -107,6 +121,7 @@ export interface ExtractionStats {
   readonly slideCount?: number;
 }
 
+/** Complete extraction output including text, structured sheets/slides, and review flags. */
 export interface ExtractionResult {
   readonly ok: boolean;
   readonly format: LegacyFormat;
@@ -119,6 +134,7 @@ export interface ExtractionResult {
   readonly stats: ExtractionStats;
 }
 
+/** Structured outcome returned by {@link checkForUpdate}. */
 export interface CheckUpdateResult {
   readonly packageName: string;
   readonly currentVersion: string;
@@ -128,6 +144,7 @@ export interface CheckUpdateResult {
   readonly message: string;
 }
 
+/** Fields used to build a pre-filled GitHub feedback issue URL. */
 export interface FeedbackOptions {
   readonly type: "bug" | "feature";
   readonly title?: string;

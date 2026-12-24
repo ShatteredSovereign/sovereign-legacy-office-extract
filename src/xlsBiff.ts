@@ -1,3 +1,8 @@
+/**
+ * BIFF8 record reader, SST parser, RK number decoder, and cached-formula extractor.
+ *
+ * @packageDocumentation
+ */
 import { decodeCp1252, decodeUtf16Le } from "./encoding.js";
 
 export const REC_BOF = 0x0809;
@@ -15,18 +20,23 @@ export const REC_FORMULA = 0x0006;
 export const REC_STRING = 0x0207;
 export const REC_BOOLERR = 0x0205;
 
+/** One raw BIFF8 record header and payload slice. */
 export interface BiffRecord {
   readonly opcode: number;
   readonly offset: number;
   readonly data: Uint8Array;
 }
 
+/** Worksheet name and BOF stream offset parsed from a BOUNDSHEET record. */
 export interface BoundSheet {
   readonly offset: number;
   readonly name: string;
 }
 
-export function readRecords(stream: Uint8Array, startOffset = 0, maxRecords = 500_000): BiffRecord[] {
+const DEFAULT_MAX_BIFF_RECORDS = 500_000;
+
+/** Read sequential BIFF8 records from `stream` starting at `startOffset`. */
+export function readRecords(stream: Uint8Array, startOffset = 0, maxRecords = DEFAULT_MAX_BIFF_RECORDS): BiffRecord[] {
   const records: BiffRecord[] = [];
   const view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
   let pos = startOffset;
@@ -40,6 +50,7 @@ export function readRecords(stream: Uint8Array, startOffset = 0, maxRecords = 50
   return records;
 }
 
+/** Decode a BIFF8 short string (1-byte length prefix) at `offset`. */
 export function decodeShortBiff8String(data: Uint8Array, offset: number): string {
   if (offset + 2 > data.length) return "";
   const cch = data[offset] ?? 0;
@@ -50,6 +61,7 @@ export function decodeShortBiff8String(data: Uint8Array, offset: number): string
   return decodeCp1252(data, strStart, strStart + cch);
 }
 
+/** Decode a BIFF8 long string (2-byte length prefix) with optional rich-text/phonetic runs. */
 export function decodeLongBiff8String(data: Uint8Array, offset: number): string {
   if (offset + 3 > data.length) return "";
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -192,6 +204,7 @@ function collectSstChunks(records: readonly BiffRecord[], sstIndex: number, firs
   return chunks;
 }
 
+/** Parse the Excel Shared String Table (SST) across CONTINUE records. */
 export function parseSst(records: readonly BiffRecord[], sstIndex: number, maxStrings: number): string[] {
   const sstRec = records[sstIndex];
   if (!sstRec || sstRec.data.length < 8) return [];
@@ -207,6 +220,7 @@ export function parseSst(records: readonly BiffRecord[], sstIndex: number, maxSt
   return out;
 }
 
+/** Decode a 32-bit packed Excel RK numeric value into a JS number. */
 export function decodeRk(rk: number): number {
   const div100 = (rk & 0x01) !== 0;
   const isInt = (rk & 0x02) !== 0;
@@ -223,11 +237,13 @@ export function decodeRk(rk: number): number {
   return div100 ? val / 100 : val;
 }
 
+/** Format an extracted Excel numeric cell value cleanly as text. */
 export function formatNum(n: number): string {
   if (!Number.isFinite(n)) return "";
   return String(n);
 }
 
+/** Extract the cached numeric, boolean, error, or string result from a FORMULA record. */
 export function decodeFormulaCached(data: Uint8Array): { readonly value: string | null; readonly expectsString: boolean } {
   if (data.length < 14) return { value: null, expectsString: false };
   const b6 = data[12] ?? 0;

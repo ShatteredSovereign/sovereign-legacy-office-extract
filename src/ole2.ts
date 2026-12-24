@@ -1,3 +1,8 @@
+/**
+ * OLE2 Compound Binary File (CFB) stream reader and directory lookup.
+ *
+ * @packageDocumentation
+ */
 import type { ResolvedLimits } from "./types.js";
 import {
   buildFatTable,

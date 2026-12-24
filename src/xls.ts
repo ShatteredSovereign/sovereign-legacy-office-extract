@@ -1,3 +1,8 @@
+/**
+ * Binary Excel 97-2003 (.xls) workbook and worksheet extractor.
+ *
+ * @packageDocumentation
+ */
 import { normalizeAndCapText } from "./encoding.js";
 import type { Ole2Container } from "./ole2.js";
 import type { ExtractionResult, ResolvedLimits, SheetData } from "./types.js";

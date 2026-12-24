@@ -1,3 +1,8 @@
+/**
+ * Neutral stderr diagnostic cross-hints pointing to sibling Sovereign extractors.
+ *
+ * @packageDocumentation
+ */
 import * as path from "node:path";
 import type { ExtractionResult } from "./types.js";
 
@@ -19,6 +24,7 @@ function isPdfInput(ext: string, rawSample?: Uint8Array): boolean {
   return ext === ".pdf" || (rawSample !== undefined && isPdfMagic(rawSample));
 }
 
+/** Return a neutral stderr hint when an unsupported extension belongs to a sibling Sovereign tool. */
 export function getDiagnosticCrossHint(
   result: ExtractionResult,
   filePath?: string,

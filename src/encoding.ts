@@ -1,3 +1,8 @@
+/**
+ * Windows-1252, UTF-16LE, and bounded text decoding utilities.
+ *
+ * @packageDocumentation
+ */
 const CP1252_80_9F: readonly number[] = [
   0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
   0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008d, 0x017d, 0x008f,
@@ -28,7 +33,8 @@ export function decodeCp1252(bytes: Uint8Array, start = 0, end = bytes.length): 
   for (let i = safeStart; i < safeEnd; i++) {
     const b = bytes[i] ?? 0;
     buf += cp1252ByteToChar(b);
-    if (buf.length >= 4096) {
+    const DECODE_CHUNK_CHARS = 4096;
+    if (buf.length >= DECODE_CHUNK_CHARS) {
       chunks.push(buf);
       buf = "";
     }

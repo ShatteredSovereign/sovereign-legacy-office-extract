@@ -1,3 +1,9 @@
+/**
+ * Bounded, zero-dependency XML tokenizer and entity decoder for OpenDocument files.
+ *
+ * @packageDocumentation
+ */
+/** One lexical token emitted by {@link tokenizeXml}. */
 export interface XmlToken {
   readonly kind: "open" | "close" | "self" | "text";
   readonly name: string;
@@ -30,6 +36,7 @@ export function detectHostileXmlProlog(xml: string): string | null {
   return null;
 }
 
+/** Decode standard XML named and numeric character entities in a text run. */
 export function decodeXmlEntities(raw: string): string {
   if (!raw.includes("&")) return raw;
   return raw.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (full, ent: string) => {
@@ -78,6 +85,7 @@ function parseTagToken(tagBody: string): XmlToken {
   return { kind: isSelf ? "self" : "open", name, attrs: parseAttributes(attrRaw), text: "" };
 }
 
+/** Tokenize XML text into bounded start/end tags and character data without external parsers. */
 export function tokenizeXml(
   xml: string,
   maxDepth: number,

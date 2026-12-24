@@ -1,3 +1,8 @@
+/**
+ * OpenDocument XML paragraph, heading, and slide text extraction helpers.
+ *
+ * @packageDocumentation
+ */
 import type { XmlToken } from "./odfXml.js";
 import type { ResolvedLimits, SlideData } from "./types.js";
 
@@ -16,6 +21,7 @@ function inlineOdtToken(t: XmlToken): string {
   return ODT_INLINE_MAP[t.name] ?? "";
 }
 
+/** Return true when an ODF XML tag name represents a paragraph or heading block. */
 export function isParaTag(name: string): boolean {
   return name === "text:p" || name === "text:h";
 }
@@ -36,6 +42,7 @@ function stepOdtToken(t: XmlToken, acc: OdtAccum): void {
   if (acc.inPara) acc.cur += inlineOdtToken(t);
 }
 
+/** Extract ordered paragraph text from ODT `content.xml` tokens. */
 export function extractOdtText(tokens: readonly XmlToken[], limits: ResolvedLimits): string {
   const acc: OdtAccum = { paragraphs: [], inPara: false, cur: "", total: 0 };
   for (const t of tokens) {
@@ -90,6 +97,7 @@ function stepOdpToken(t: XmlToken, acc: OdpAccum): void {
   else if (acc.inPara && t.kind === "text") acc.curPara += t.text;
 }
 
+/** Extract per-slide text blocks from ODP `content.xml` tokens. */
 export function extractOdpSlides(tokens: readonly XmlToken[], limits: ResolvedLimits): SlideData[] {
   const acc: OdpAccum = { slides: [], inPage: false, inPara: false, curPara: "", pageParas: [], total: 0 };
   for (const t of tokens) {

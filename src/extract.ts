@@ -1,3 +1,8 @@
+/**
+ * Top-level format dispatch for DOC, XLS, PPT, RTF, and ODF documents.
+ *
+ * @packageDocumentation
+ */
 import * as fs from "node:fs/promises";
 import { extractDoc } from "./doc.js";
 import { detectOdfFormat, extractOdf } from "./odf.js";

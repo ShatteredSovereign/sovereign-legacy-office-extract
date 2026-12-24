@@ -1,3 +1,8 @@
+/**
+ * Public library API for sovereign-legacy-office-extract.
+ *
+ * @packageDocumentation
+ */
 export { checkUpdate, isNewerVersion, type CheckUpdateOptions } from "./checkUpdate.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
 export { cp1252ByteToChar, decodeCp1252, decodeUtf16Le, normalizeAndCapText } from "./encoding.js";

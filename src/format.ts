@@ -1,3 +1,8 @@
+/**
+ * Human-readable text and JSON formatters for extraction results.
+ *
+ * @packageDocumentation
+ */
 import type { ExtractionResult } from "./types.js";
 
 /**
