@@ -9,7 +9,7 @@ import type { FeedbackOptions } from "./types.js";
 export const REPO_SLUG = "ShatteredSovereign/sovereign-legacy-office-extract";
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new`;
-export const PACKAGE_VERSION = "0.1.1";
+export const PACKAGE_VERSION = "0.2.0";
 
 const REDACTION_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\b(password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|refresh[_-]?token|token)\s*([=:])\s*([^\s'"`&;]+)/gi, "$1$2[REDACTED]"],

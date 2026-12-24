@@ -108,7 +108,7 @@ describe("CLI, cross-hints, symlink safety, check-update, and redacted feedback"
 
     const verOut: string[] = [];
     expect(await runCli(["--version"], { stdout: (s) => verOut.push(s), stderr: () => {} })).toBe(0);
-    expect(verOut.join("").trim()).toBe("0.1.1");
+    expect(verOut.join("").trim()).toBe("0.2.0");
   });
 
   it("keeps PACKAGE_VERSION in sync with package.json", async () => {
