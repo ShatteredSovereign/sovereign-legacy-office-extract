@@ -1,0 +1,75 @@
+{
+  "name": "sovereign-legacy-office-extract",
+  "version": "0.1.0",
+  "description": "Dependency-free hardened text extractor for legacy Office (.doc, .xls, .ppt), RTF, and OpenDocument (.odt, .ods, .odp) files in Node.js.",
+  "license": "MIT",
+  "author": "Tyler Tolbert",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sovereign-legacy-office-extract": "dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "doc",
+    "xls",
+    "ppt",
+    "rtf",
+    "odt",
+    "ods",
+    "odp",
+    "ole2",
+    "cfbf",
+    "biff8",
+    "opendocument",
+    "text-extraction",
+    "security",
+    "cli"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run build",
+    "prepublishOnly": "npm run verify",
+    "prepare": "npm run build",
+    "smoke": "node scripts/smoke.mjs",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-legacy-office-extract.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-legacy-office-extract/issues"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-legacy-office-extract#readme"
+}

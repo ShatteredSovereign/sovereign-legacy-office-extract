@@ -1,0 +1,47 @@
+# Publishes a tagged release to npm with provenance. Runs only for tags named v*,
+# and only when the tag matches the version in package.json.
+#
+# npm authentication: npm trusted publishing (OIDC), which needs id-token: write
+# and a trusted publisher configured on npmjs.com for this repository and
+# release.yml. Until that is configured, the publish step fails and nothing is
+# published.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to npm (OIDC Trusted Publishing)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance and trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+      # Provenance needs npm 11.5.1 or newer.
+      - run: npm install -g npm@latest
+      - run: npm ci
+      - name: Tag matches package.json version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          fi
+      - run: npm run verify
+      - run: npm run smoke
+      - name: Publish to npm with provenance
+        run: npm publish --provenance --access public

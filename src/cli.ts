@@ -1,0 +1,150 @@
+import * as fs from "node:fs/promises";
+import { checkUpdate } from "./checkUpdate.js";
+import { getDiagnosticCrossHint } from "./crossHints.js";
+import { extractFile } from "./extract.js";
+import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
+import { formatResultText } from "./format.js";
+
+export interface CliIo {
+  readonly stdout: (s: string) => void;
+  readonly stderr: (s: string) => void;
+  readonly isTTY?: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}
+
+function buildHelpText(interactive: boolean): string {
+  const lines = [
+    `sovereign-legacy-office-extract v${PACKAGE_VERSION}`,
+    "",
+    "Usage:",
+    "  sovereign-legacy-office-extract extract <file> [--json] [--max-chars N]",
+    "  sovereign-legacy-office-extract check-update [--json]",
+    "  sovereign-legacy-office-extract feedback --bug|--feature [--title TEXT] [--summary TEXT] [--logs TEXT] [--json]",
+    "  sovereign-legacy-office-extract --help | --version",
+  ];
+  if (interactive) {
+    lines.push("");
+    lines.push(`Star on GitHub: ${REPO_URL}`);
+    lines.push("Send feedback:  sovereign-legacy-office-extract feedback --bug | --feature");
+  }
+  return lines.join("\n");
+}
+
+function parseFlagValue(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  if (idx >= 0 && idx + 1 < args.length) return args[idx + 1];
+  const prefix = `${flag}=`;
+  const eq = args.find((a) => a.startsWith(prefix));
+  return eq ? eq.slice(prefix.length) : undefined;
+}
+
+function parseMaxChars(args: readonly string[]): { readonly ok: true; readonly value?: number } | { readonly ok: false } {
+  const raw = parseFlagValue(args, "--max-chars");
+  if (raw === undefined) return { ok: true };
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return { ok: false };
+  return { ok: true, value: parsed };
+}
+
+async function runExtractCmd(args: readonly string[], io: CliIo): Promise<number> {
+  const json = args.includes("--json");
+  const maxCharsRes = parseMaxChars(args);
+  if (!maxCharsRes.ok) {
+    io.stderr("Error: --max-chars must be a positive integer.");
+    return 2;
+  }
+  const filePath = args.find((a, i) => !a.startsWith("-") && args[i - 1] !== "--max-chars");
+  if (!filePath) {
+    io.stderr("Error: missing <file> argument for extract.");
+    return 2;
+  }
+
+  try {
+    const opts = maxCharsRes.value !== undefined ? { limits: { maxChars: maxCharsRes.value } } : {};
+    const result = await extractFile(filePath, opts);
+    io.stdout(json ? JSON.stringify(result, null, 2) : formatResultText(result));
+    if (!result.ok && result.status === "unsupported") {
+      const hint = getDiagnosticCrossHint(result, filePath, await readMagicSample(filePath));
+      if (hint) io.stderr(hint);
+    }
+    return result.ok ? 0 : 1;
+  } catch (err) {
+    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    return 2;
+  }
+}
+
+async function readMagicSample(filePath: string): Promise<Uint8Array | undefined> {
+  try {
+    const fh = await fs.open(filePath, "r");
+    try {
+      const buf = new Uint8Array(16);
+      const { bytesRead } = await fh.read(buf, 0, 16, 0);
+      return buf.subarray(0, bytesRead);
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+async function runCheckUpdateCmd(args: readonly string[], io: CliIo): Promise<number> {
+  const json = args.includes("--json");
+  const res = await checkUpdate();
+  if (json) io.stdout(JSON.stringify(res, null, 2));
+  else io.stdout(res.message);
+  return res.status === "error" ? 1 : 0;
+}
+
+function runFeedbackCmd(args: readonly string[], io: CliIo): number {
+  const isBug = args.includes("--bug");
+  const isFeature = args.includes("--feature");
+  if (isBug === isFeature) {
+    io.stderr("Error: specify exactly one of --bug or --feature.");
+    return 2;
+  }
+  const title = parseFlagValue(args, "--title");
+  const summary = parseFlagValue(args, "--summary");
+  const logs = parseFlagValue(args, "--logs");
+  const json = args.includes("--json");
+
+  const opts = {
+    type: isBug ? ("bug" as const) : ("feature" as const),
+    ...(title !== undefined ? { title } : {}),
+    ...(summary !== undefined ? { summary } : {}),
+    ...(logs !== undefined ? { logs } : {}),
+  };
+  const url = buildFeedbackUrl(opts);
+
+  if (json) {
+    io.stdout(JSON.stringify({ type: opts.type, url, repo: REPO_URL }, null, 2));
+  } else {
+    io.stdout(`Redacted ${opts.type} report URL:\n${url}\n\nStar on GitHub: ${REPO_URL}`);
+  }
+  return 0;
+}
+
+/**
+ * Runs the CLI with the provided argv slice (excluding node and script path).
+ */
+export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
+  const env = io.env ?? process.env;
+  const interactive = Boolean(io.isTTY) && !env["CI"];
+  const cmd = argv[0];
+
+  if (!cmd || cmd === "-h" || cmd === "--help" || cmd === "help") {
+    io.stdout(buildHelpText(interactive));
+    return 0;
+  }
+  if (cmd === "-v" || cmd === "--version") {
+    io.stdout(PACKAGE_VERSION);
+    return 0;
+  }
+  if (cmd === "extract") return runExtractCmd(argv.slice(1), io);
+  if (cmd === "check-update") return runCheckUpdateCmd(argv.slice(1), io);
+  if (cmd === "feedback") return runFeedbackCmd(argv.slice(1), io);
+
+  io.stderr(`Unknown command: ${cmd}. Run with --help for usage.`);
+  return 2;
+}

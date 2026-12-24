@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: 'Tip: run `sovereign-legacy-office-extract feedback --feature` to draft a redacted request.'
+  - type: textarea
+    id: problem
+    attributes:
+      label: 'What problem are you trying to solve?'
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 'What would you like to see?'
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 'What have you tried or considered instead?'
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: 'Package version or commit'
+    validations:
+      required: false
