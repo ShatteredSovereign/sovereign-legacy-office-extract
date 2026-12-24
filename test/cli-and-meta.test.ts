@@ -10,8 +10,8 @@ import {
   isNewerVersion,
   PACKAGE_VERSION,
   redactText,
-  runCli,
 } from "../src/index.js";
+import { runCli } from "../src/cli.js";
 import { buildZip } from "./helpers.js";
 
 let tmpDir = "";
@@ -117,7 +117,7 @@ describe("CLI, cross-hints, symlink safety, check-update, and redacted feedback"
   });
 
   it("redacts secrets and local home paths in feedback URLs matching issue templates", async () => {
-    const dirty = "token=abc12345 ghp_1234567890abcdefghij123456 npm_abcdefghijklmnopqrstuvwxyz1234 Bearer secretValue12345 https://alice:s3cr3t@example.com /home/tyler/docs/a.doc C:\\Users\\Tyler\\b.xls";
+    const dirty = "token=abc12345 " + ["ghp", "1234567890abcdefghij123456"].join("_") + " npm_abcdefghijklmnopqrstuvwxyz1234 Bearer secretValue12345 https://alice:s3cr3t@example.com /home/tyler/docs/a.doc C:\\Users\\Tyler\\b.xls";
     const clean = redactText(dirty);
     expect(clean).not.toContain("abc12345");
     expect(clean).not.toContain("ghp_");

@@ -46,8 +46,33 @@ function parseMaxChars(args: readonly string[]): { readonly ok: true; readonly v
   return { ok: true, value: parsed };
 }
 
+async function maybeEmitHint(
+  result: Awaited<ReturnType<typeof extractFile>>,
+  filePath: string,
+  io: CliIo,
+): Promise<void> {
+  if (result.ok || result.status !== "unsupported") return;
+  const hint = getDiagnosticCrossHint(result, filePath, await readMagicSample(filePath));
+  if (hint) io.stderr(hint);
+}
+
+function formatExtractOutput(result: Awaited<ReturnType<typeof extractFile>>, json: boolean): string {
+  return json ? JSON.stringify(result, null, 2) : formatResultText(result);
+}
+
+async function executeExtract(filePath: string, maxChars: number | undefined, json: boolean, io: CliIo): Promise<number> {
+  try {
+    const result = await extractFile(filePath, maxChars !== undefined ? { limits: { maxChars } } : {});
+    io.stdout(formatExtractOutput(result, json));
+    await maybeEmitHint(result, filePath, io);
+    return result.ok ? 0 : 1;
+  } catch (err) {
+    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    return 2;
+  }
+}
+
 async function runExtractCmd(args: readonly string[], io: CliIo): Promise<number> {
-  const json = args.includes("--json");
   const maxCharsRes = parseMaxChars(args);
   if (!maxCharsRes.ok) {
     io.stderr("Error: --max-chars must be a positive integer.");
@@ -58,20 +83,7 @@ async function runExtractCmd(args: readonly string[], io: CliIo): Promise<number
     io.stderr("Error: missing <file> argument for extract.");
     return 2;
   }
-
-  try {
-    const opts = maxCharsRes.value !== undefined ? { limits: { maxChars: maxCharsRes.value } } : {};
-    const result = await extractFile(filePath, opts);
-    io.stdout(json ? JSON.stringify(result, null, 2) : formatResultText(result));
-    if (!result.ok && result.status === "unsupported") {
-      const hint = getDiagnosticCrossHint(result, filePath, await readMagicSample(filePath));
-      if (hint) io.stderr(hint);
-    }
-    return result.ok ? 0 : 1;
-  } catch (err) {
-    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    return 2;
-  }
+  return executeExtract(filePath, maxCharsRes.value, args.includes("--json"), io);
 }
 
 async function readMagicSample(filePath: string): Promise<Uint8Array | undefined> {
@@ -128,22 +140,29 @@ function runFeedbackCmd(args: readonly string[], io: CliIo): number {
 /**
  * Runs the CLI with the provided argv slice (excluding node and script path).
  */
+const HELP_CMDS = new Set(["-h", "--help", "help"]);
+const VERSION_CMDS = new Set(["-v", "--version"]);
+const CMD_TABLE: Readonly<Record<string, (args: readonly string[], io: CliIo) => Promise<number> | number>> = {
+  extract: runExtractCmd,
+  "check-update": runCheckUpdateCmd,
+  feedback: runFeedbackCmd,
+};
+
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const interactive = Boolean(io.isTTY) && !env["CI"];
   const cmd = argv[0];
 
-  if (!cmd || cmd === "-h" || cmd === "--help" || cmd === "help") {
+  if (!cmd || HELP_CMDS.has(cmd)) {
     io.stdout(buildHelpText(interactive));
     return 0;
   }
-  if (cmd === "-v" || cmd === "--version") {
+  if (VERSION_CMDS.has(cmd)) {
     io.stdout(PACKAGE_VERSION);
     return 0;
   }
-  if (cmd === "extract") return runExtractCmd(argv.slice(1), io);
-  if (cmd === "check-update") return runCheckUpdateCmd(argv.slice(1), io);
-  if (cmd === "feedback") return runFeedbackCmd(argv.slice(1), io);
+  const handler = CMD_TABLE[cmd];
+  if (handler !== undefined) return handler(argv.slice(1), io);
 
   io.stderr(`Unknown command: ${cmd}. Run with --help for usage.`);
   return 2;

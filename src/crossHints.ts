@@ -15,6 +15,10 @@ function isOoxmlWarning(result: ExtractionResult): boolean {
  * Returns a neutral, factual stderr diagnostic cross-hint ONLY on real unsupported-input mismatch error paths.
  * Never returns a hint on happy paths or supported-format results.
  */
+function isPdfInput(ext: string, rawSample?: Uint8Array): boolean {
+  return ext === ".pdf" || (rawSample !== undefined && isPdfMagic(rawSample));
+}
+
 export function getDiagnosticCrossHint(
   result: ExtractionResult,
   filePath?: string,
@@ -26,7 +30,7 @@ export function getDiagnosticCrossHint(
   if (isOoxmlWarning(result) || OOXML_EXTS.has(ext)) {
     return "Hint: Modern OOXML files (.docx/.xlsx/.pptx) are handled by sovereign-ooxml-text-extract (https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract).";
   }
-  if ((rawSample && isPdfMagic(rawSample)) || ext === ".pdf") {
+  if (isPdfInput(ext, rawSample)) {
     return "Hint: PDF files are handled by sovereign-pdf-extract (https://github.com/ShatteredSovereign/sovereign-pdf-extract).";
   }
   return "Hint: To inspect unknown or mismatched binary files before extraction, use sovereign-file-intake (https://github.com/ShatteredSovereign/sovereign-file-intake).";

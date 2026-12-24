@@ -24,14 +24,37 @@ function ensureSlide(state: PptWalkState): void {
   }
 }
 
-function walkPptRecords(
-  buf: Uint8Array,
-  start: number,
-  end: number,
-  depth: number,
-  limits: ResolvedLimits,
-  state: PptWalkState,
-): void {
+interface PptWalkArgs {
+  readonly buf: Uint8Array;
+  readonly start: number;
+  readonly end: number;
+  readonly depth: number;
+  readonly limits: ResolvedLimits;
+  readonly state: PptWalkState;
+}
+
+const SLIDE_BOUNDARY_RECORDS = new Set([RT_SLIDE_CONTAINER, RT_NOTES_CONTAINER, RT_SLIDE_PERSIST_ATOM]);
+
+function dispatchPptRecord(r: {
+  readonly buf: Uint8Array;
+  readonly recVer: number;
+  readonly recType: number;
+  readonly payloadStart: number;
+  readonly payloadEnd: number;
+  readonly depth: number;
+  readonly limits: ResolvedLimits;
+  readonly state: PptWalkState;
+}): void {
+  if (SLIDE_BOUNDARY_RECORDS.has(r.recType)) ensureSlide(r.state);
+  if (r.recVer === 0x0f) {
+    walkPptRecords({ buf: r.buf, start: r.payloadStart, end: r.payloadEnd, depth: r.depth + 1, limits: r.limits, state: r.state });
+  } else {
+    appendPptTextAtom({ buf: r.buf, recType: r.recType, start: r.payloadStart, end: r.payloadEnd, state: r.state });
+  }
+}
+
+function walkPptRecords(args: PptWalkArgs): void {
+  const { buf, start, end, depth, limits, state } = args;
   if (depth > limits.maxNestingDepth) {
     state.depthExceeded = true;
     return;
@@ -50,15 +73,7 @@ function walkPptRecords(
       state.encrypted = true;
       return;
     }
-    if (recType === RT_SLIDE_CONTAINER || recType === RT_NOTES_CONTAINER || recType === RT_SLIDE_PERSIST_ATOM) {
-      ensureSlide(state);
-    }
-
-    if (recVer === 0x0f) {
-      walkPptRecords(buf, payloadStart, payloadEnd, depth + 1, limits, state);
-    } else {
-      appendPptTextAtom(buf, recType, payloadStart, payloadEnd, state);
-    }
+    dispatchPptRecord({ buf, recVer, recType, payloadStart, payloadEnd, depth, limits, state });
 
     if (payloadStart + recLen <= pos) break;
     pos = payloadStart + recLen;
@@ -76,11 +91,11 @@ export function extractPpt(
 ): ExtractionResult {
   const warnings = [...container.warnings];
   if (container.hasStream("EncryptedSummary")) {
-    return buildPptResult(false, "encrypted", true, [...warnings, "PowerPoint presentation is encrypted (EncryptedSummary stream present)."], "", [], false, bytesRead, startMs);
+    return buildPptResult({ ok: false, status: "encrypted", reviewRequired: true, warnings: [...warnings, "PowerPoint presentation is encrypted (EncryptedSummary stream present)."], text: "", slides: [], truncated: false, bytesRead, startMs });
   }
   const stream = container.readStream("PowerPoint Document");
   if (!stream) {
-    return buildPptResult(false, "rejected", true, [...warnings, "Missing or unreadable PowerPoint Document stream."], "", [], false, bytesRead, startMs);
+    return buildPptResult({ ok: false, status: "rejected", reviewRequired: true, warnings: [...warnings, "Missing or unreadable PowerPoint Document stream."], text: "", slides: [], truncated: false, bytesRead, startMs });
   }
 
   const state: PptWalkState = {
@@ -90,14 +105,14 @@ export function extractPpt(
     encrypted: false,
     depthExceeded: false,
   };
-  walkPptRecords(stream, 0, stream.length, 0, limits, state);
+  walkPptRecords({ buf: stream, start: 0, end: stream.length, depth: 0, limits, state });
   ensureSlide(state);
 
   if (state.encrypted) {
-    return buildPptResult(false, "encrypted", true, [...warnings, "PowerPoint presentation is encrypted (CryptSession10Container present)."], "", [], false, bytesRead, startMs);
+    return buildPptResult({ ok: false, status: "encrypted", reviewRequired: true, warnings: [...warnings, "PowerPoint presentation is encrypted (CryptSession10Container present)."], text: "", slides: [], truncated: false, bytesRead, startMs });
   }
   if (state.depthExceeded) {
-    return buildPptResult(false, "rejected", true, [...warnings, `PowerPoint record nesting depth exceeded limit (${limits.maxNestingDepth}).`], "", [], false, bytesRead, startMs);
+    return buildPptResult({ ok: false, status: "rejected", reviewRequired: true, warnings: [...warnings, `PowerPoint record nesting depth exceeded limit (${limits.maxNestingDepth}).`], text: "", slides: [], truncated: false, bytesRead, startMs });
   }
 
   const slides: SlideData[] = state.slides.map((chunks, i) => ({
@@ -107,49 +122,54 @@ export function extractPpt(
   const flat = slides.map((s) => `[Slide ${s.index}]\n${s.text}`).join("\n\n");
   const norm = normalizeAndCapText(flat, limits.maxChars);
   if (norm.truncated) warnings.push(`Output truncated at maxChars (${limits.maxChars}).`);
-  return buildPptResult(true, "extracted", norm.truncated, warnings, norm.text, slides, norm.truncated, bytesRead, startMs);
+  return buildPptResult({ ok: true, status: "extracted", reviewRequired: norm.truncated, warnings, text: norm.text, slides, truncated: norm.truncated, bytesRead, startMs });
 }
 
-function buildPptResult(
-  ok: boolean,
-  status: ExtractionResult["status"],
-  reviewRequired: boolean,
-  warnings: readonly string[],
-  text: string,
-  slides: readonly SlideData[],
-  truncated: boolean,
-  bytesRead: number,
-  startMs: number,
-): ExtractionResult {
+interface PptResultSpec {
+  readonly ok: boolean;
+  readonly status: ExtractionResult["status"];
+  readonly reviewRequired: boolean;
+  readonly warnings: readonly string[];
+  readonly text: string;
+  readonly slides: readonly SlideData[];
+  readonly truncated: boolean;
+  readonly bytesRead: number;
+  readonly startMs: number;
+}
+
+function buildPptResult(spec: PptResultSpec): ExtractionResult {
   return {
-    ok,
+    ok: spec.ok,
     format: "ppt",
-    status,
-    reviewRequired,
-    warnings,
-    text,
-    slides,
+    status: spec.status,
+    reviewRequired: spec.reviewRequired,
+    warnings: spec.warnings,
+    text: spec.text,
+    slides: spec.slides,
     stats: {
-      bytesRead,
-      charsExtracted: text.length,
-      truncated,
-      durationMs: Math.max(0, performance.now() - startMs),
-      slideCount: slides.length,
+      bytesRead: spec.bytesRead,
+      charsExtracted: spec.text.length,
+      truncated: spec.truncated,
+      durationMs: Math.max(0, performance.now() - spec.startMs),
+      slideCount: spec.slides.length,
     },
   };
 }
 
-function appendPptTextAtom(
-  buf: Uint8Array,
-  recType: number,
-  start: number,
-  end: number,
-  state: PptWalkState,
-): void {
-  if (recType !== RT_TEXT_CHARS_ATOM && recType !== RT_TEXT_BYTES_ATOM) return;
-  const txt = (recType === RT_TEXT_CHARS_ATOM ? decodeUtf16Le(buf, start, end) : decodeCp1252(buf, start, end)).trim();
+function appendPptTextAtom(args: {
+  readonly buf: Uint8Array;
+  readonly recType: number;
+  readonly start: number;
+  readonly end: number;
+  readonly state: PptWalkState;
+}): void {
+  if (args.recType !== RT_TEXT_CHARS_ATOM && args.recType !== RT_TEXT_BYTES_ATOM) return;
+  const raw = args.recType === RT_TEXT_CHARS_ATOM
+    ? decodeUtf16Le(args.buf, args.start, args.end)
+    : decodeCp1252(args.buf, args.start, args.end);
+  const txt = raw.trim();
   if (txt.length > 0) {
-    state.currentSlide.push(txt);
-    state.chars += txt.length;
+    args.state.currentSlide.push(txt);
+    args.state.chars += txt.length;
   }
 }

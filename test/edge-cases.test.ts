@@ -8,8 +8,8 @@ import {
   formatResultText,
   isUnsafeZipPath,
   resolveLimits,
-  runCli,
 } from "../src/index.js";
+import { runCli } from "../src/cli.js";
 import { buildOdf, buildOle2, buildValidDoc, buildValidPpt, buildValidXls, buildZip } from "./helpers.js";
 
 describe("Edge cases, red-team evasions, and branch coverage", () => {

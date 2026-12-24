@@ -1,5 +1,4 @@
 export { checkUpdate, isNewerVersion, type CheckUpdateOptions } from "./checkUpdate.js";
-export { runCli, type CliIo } from "./cli.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
 export { cp1252ByteToChar, decodeCp1252, decodeUtf16Le, normalizeAndCapText } from "./encoding.js";
 export { extractBuffer, extractFile } from "./extract.js";
