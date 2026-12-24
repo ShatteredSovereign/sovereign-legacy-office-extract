@@ -1,5 +1,7 @@
 # sovereign-legacy-office-extract
 
+[![npm version](https://img.shields.io/npm/v/sovereign-legacy-office-extract.svg)](https://www.npmjs.com/package/sovereign-legacy-office-extract)
+
 Zero-dependency, hardened text extractor for legacy Office (`.doc`, `.xls`, `.ppt`), `.rtf`, and OpenDocument (`.odt`, `.ods`, `.odp`) files in Node.js.
 
 ![Terminal demo of sovereign-legacy-office-extract](docs/demo.gif)
@@ -37,6 +39,12 @@ Requires Node.js `>= 22.12.0`.
 
 ```sh
 npm install sovereign-legacy-office-extract
+```
+
+Or run the CLI without installing:
+
+```sh
+npx sovereign-legacy-office-extract extract report.doc
 ```
 
 ## CLI Usage
