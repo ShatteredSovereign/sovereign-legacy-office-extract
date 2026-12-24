@@ -35,25 +35,23 @@ export function redactText(input: string): string {
 /**
  * Builds a pre-filled GitHub issue URL matching .github/ISSUE_TEMPLATE/*.yml.
  */
+function setRedacted(params: URLSearchParams, key: string, value: string | undefined): void {
+  if (value) params.set(key, redactText(value));
+}
+
 export function buildFeedbackUrl(options: FeedbackOptions): string {
   const params = new URLSearchParams();
   const version = options.packageVersion ?? PACKAGE_VERSION;
-  const nodeVersion = options.nodeVersion ?? process.version;
-  const platform = options.platform ?? `${os.platform()} ${os.arch()}`;
+  const isBug = options.type === "bug";
 
-  if (options.type === "bug") {
-    params.set("template", "bug_report.yml");
-    if (options.title) params.set("title", redactText(options.title));
-    if (options.summary) params.set("what-happened", redactText(options.summary));
-    if (options.logs) params.set("logs", redactText(options.logs));
-    params.set("version", version);
-    params.set("node", nodeVersion);
-    params.set("os", platform);
-  } else {
-    params.set("template", "feature_request.yml");
-    if (options.title) params.set("title", redactText(options.title));
-    if (options.summary) params.set("proposal", redactText(options.summary));
-    params.set("version", version);
+  params.set("template", isBug ? "bug_report.yml" : "feature_request.yml");
+  setRedacted(params, "title", options.title);
+  setRedacted(params, isBug ? "what-happened" : "proposal", options.summary);
+  params.set("version", version);
+  if (isBug) {
+    setRedacted(params, "logs", options.logs);
+    params.set("node", options.nodeVersion ?? process.version);
+    params.set("os", options.platform ?? `${os.platform()} ${os.arch()}`);
   }
 
   return `${NEW_ISSUE_URL}?${params.toString()}`;

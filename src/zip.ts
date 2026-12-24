@@ -51,13 +51,14 @@ function findEocdOffset(buf: Uint8Array): number {
   return -1;
 }
 
-function parseCentralDirectory(
-  buf: Uint8Array,
-  cdOffset: number,
-  cdSize: number,
-  expectedEntries: number,
-  limits: ResolvedLimits,
-): { readonly entries: ZipEntryMeta[]; readonly error?: string } {
+function parseCentralDirectory(req: {
+  readonly buf: Uint8Array;
+  readonly cdOffset: number;
+  readonly cdSize: number;
+  readonly expectedEntries: number;
+  readonly limits: ResolvedLimits;
+}): { readonly entries: ZipEntryMeta[]; readonly error?: string } {
+  const { buf, cdOffset, cdSize, expectedEntries, limits } = req;
   if (expectedEntries > limits.maxEntries) {
     return { entries: [], error: `ZIP entry count (${expectedEntries}) exceeds limit (${limits.maxEntries}).` };
   }
@@ -166,7 +167,7 @@ export function openZip(buf: Uint8Array, limits: ResolvedLimits): ZipOpenOutcome
   const cdSize = view.getUint32(eocdOff + 12, true);
   const cdOffset = view.getUint32(eocdOff + 16, true);
 
-  const parsed = parseCentralDirectory(buf, cdOffset, cdSize, totalEntries, limits);
+  const parsed = parseCentralDirectory({ buf, cdOffset, cdSize, expectedEntries: totalEntries, limits });
   if (parsed.error) return { ok: false, reason: parsed.error };
 
   const byName = new Map<string, ZipEntryMeta>();

@@ -41,19 +41,15 @@ interface RtfCursor {
 /**
  * Returns true if the buffer begins with an RTF header ({\rtf).
  */
+const RTF_HEADER = [0x7b, 0x5c, 0x72, 0x74, 0x66] as const;
+const ASCII_WS = new Set([0x20, 0x09, 0x0a, 0x0d]);
+
 export function isRtfBuffer(buf: Uint8Array): boolean {
   let i = 0;
-  while (i < buf.length && i < 32 && (buf[i] === 0x20 || buf[i] === 0x09 || buf[i] === 0x0a || buf[i] === 0x0d)) {
-    i++;
-  }
-  if (i + 5 > buf.length) return false;
-  return (
-    buf[i] === 0x7b &&
-    buf[i + 1] === 0x5c &&
-    buf[i + 2] === 0x72 &&
-    buf[i + 3] === 0x74 &&
-    buf[i + 4] === 0x66
-  );
+  const limit = Math.min(buf.length, 32);
+  while (i < limit && ASCII_WS.has(buf[i] ?? 0)) i++;
+  if (i + RTF_HEADER.length > buf.length) return false;
+  return RTF_HEADER.every((b, idx) => buf[i + idx] === b);
 }
 
 function currentState(c: RtfCursor): RtfGroupState {
@@ -72,24 +68,35 @@ function emitChar(c: RtfCursor, ch: string, maxChars: number): void {
   }
 }
 
+const SYMBOL_ESCAPES: Readonly<Record<string, string>> = {
+  "\\": "\\",
+  "{": "{",
+  "}": "}",
+  "~": " ",
+  "_": "-",
+  "\n": "\n",
+  "\r": "\n",
+};
+
+function handleHexEscape(c: RtfCursor, maxChars: number): void {
+  if (c.pos + 2 > c.len) return;
+  const val = Number.parseInt(c.text.slice(c.pos, c.pos + 2), 16);
+  if (Number.isNaN(val)) return;
+  c.pos += 2;
+  emitChar(c, cp1252ByteToChar(val), maxChars);
+}
+
 function handleSymbolEscape(c: RtfCursor, sym: string, maxChars: number): void {
   if (sym === "*") {
     currentState(c).skip = true;
     return;
   }
-  if (sym === "'" && c.pos + 2 <= c.len) {
-    const hex = c.text.slice(c.pos, c.pos + 2);
-    const val = Number.parseInt(hex, 16);
-    if (!Number.isNaN(val)) {
-      c.pos += 2;
-      emitChar(c, cp1252ByteToChar(val), maxChars);
-    }
+  if (sym === "'") {
+    handleHexEscape(c, maxChars);
     return;
   }
-  if (sym === "\\" || sym === "{" || sym === "}") emitChar(c, sym, maxChars);
-  else if (sym === "~") emitChar(c, " ", maxChars);
-  else if (sym === "_") emitChar(c, "-", maxChars);
-  else if (sym === "\n" || sym === "\r") emitChar(c, "\n", maxChars);
+  const literal = SYMBOL_ESCAPES[sym];
+  if (literal !== undefined) emitChar(c, literal, maxChars);
 }
 
 function readControlWord(c: RtfCursor): { readonly word: string; readonly param: number | null } {
@@ -109,32 +116,39 @@ function readControlWord(c: RtfCursor): { readonly word: string; readonly param:
   return { word, param };
 }
 
-function applyControlWord(c: RtfCursor, word: string, param: number | null, maxChars: number): void {
+function emitRtfUnicode(c: RtfCursor, st: RtfGroupState, param: number, maxChars: number): void {
+  const code = param < 0 ? param + 65536 : param;
+  if (!st.skip && c.out.length <= maxChars) {
+    c.out += String.fromCharCode(code & 0xffff);
+  }
+  c.skipChars = st.uc;
+}
+
+function applyParamControlWord(c: RtfCursor, word: string, param: number, maxChars: number): boolean {
   const st = currentState(c);
-  if (word === "bin" && param !== null && param > 0) {
+  if (word === "bin" && param > 0) {
     c.pos = Math.min(c.len, c.pos + param);
-    return;
+    return true;
   }
-  if (IGNORED_DESTINATIONS.has(word)) {
-    st.skip = true;
-    return;
-  }
-  if (word === "uc" && param !== null && param >= 0) {
+  if (word === "uc" && param >= 0) {
     st.uc = Math.min(param, 16);
+    return true;
+  }
+  if (word === "u") {
+    emitRtfUnicode(c, st, param, maxChars);
+    return true;
+  }
+  return false;
+}
+
+function applyControlWord(c: RtfCursor, word: string, param: number | null, maxChars: number): void {
+  if (IGNORED_DESTINATIONS.has(word)) {
+    currentState(c).skip = true;
     return;
   }
-  if (word === "u" && param !== null) {
-    const code = param < 0 ? param + 65536 : param;
-    if (!st.skip && c.out.length <= maxChars) {
-      c.out += String.fromCharCode(code & 0xffff);
-    }
-    c.skipChars = st.uc;
-    return;
-  }
+  if (param !== null && applyParamControlWord(c, word, param, maxChars)) return;
   const mapped = SPECIAL_WORDS[word];
-  if (mapped !== undefined) {
-    emitChar(c, mapped, maxChars);
-  }
+  if (mapped !== undefined) emitChar(c, mapped, maxChars);
 }
 
 function isAsciiAlpha(code: number): boolean {
@@ -145,24 +159,26 @@ function isAsciiDigit(code: number): boolean {
   return code >= 0x30 && code <= 0x39;
 }
 
+function pushRtfGroup(c: RtfCursor, maxDepth: number): void {
+  if (c.stack.length >= maxDepth) {
+    c.depthExceeded = true;
+    return;
+  }
+  const parent = currentState(c);
+  c.stack.push({ uc: parent.uc, skip: parent.skip });
+}
+
 function stepRtfToken(c: RtfCursor, limits: ResolvedLimits): void {
   const ch = c.text[c.pos] ?? "";
   c.pos++;
-  if (ch === "{") {
-    if (c.stack.length >= limits.maxNestingDepth) {
-      c.depthExceeded = true;
-      return;
-    }
-    const parent = currentState(c);
-    c.stack.push({ uc: parent.uc, skip: parent.skip });
-  } else if (ch === "}") {
+  if (ch === "{") return pushRtfGroup(c, limits.maxNestingDepth);
+  if (ch === "}") {
     if (c.stack.length > 0) c.stack.pop();
     c.skipChars = 0;
-  } else if (ch === "\\") {
-    handleBackslash(c, limits.maxChars);
-  } else if (ch !== "\r" && ch !== "\n") {
-    emitChar(c, ch, limits.maxChars);
+    return;
   }
+  if (ch === "\\") return handleBackslash(c, limits.maxChars);
+  if (ch !== "\r" && ch !== "\n") emitChar(c, ch, limits.maxChars);
 }
 
 function handleBackslash(c: RtfCursor, maxChars: number): void {

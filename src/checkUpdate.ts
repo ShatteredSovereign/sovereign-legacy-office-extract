@@ -29,6 +29,53 @@ export interface CheckUpdateOptions {
   readonly fetchImpl?: typeof fetch;
 }
 
+function makeStatusResult(
+  currentVersion: string,
+  status: "not-published" | "error",
+  message: string,
+): CheckUpdateResult {
+  return {
+    packageName: PACKAGE_NAME,
+    currentVersion,
+    latestVersion: null,
+    updateAvailable: false,
+    status,
+    message,
+  };
+}
+
+function evaluateLatestVersion(currentVersion: string, latestVersion: string): CheckUpdateResult {
+  const updateAvailable = isNewerVersion(latestVersion, currentVersion);
+  return {
+    packageName: PACKAGE_NAME,
+    currentVersion,
+    latestVersion,
+    updateAvailable,
+    status: updateAvailable ? "update-available" : "up-to-date",
+    message: updateAvailable
+      ? `Update available: ${currentVersion} -> ${latestVersion}. Run: npm install -g ${PACKAGE_NAME}@latest`
+      : `${PACKAGE_NAME} is up to date (${currentVersion}).`,
+  };
+}
+
+async function parseRegistryResponse(response: Response, currentVersion: string): Promise<CheckUpdateResult> {
+  if (response.status === 404) {
+    return makeStatusResult(
+      currentVersion,
+      "not-published",
+      `${PACKAGE_NAME} is not yet published on npm (local version ${currentVersion}).`,
+    );
+  }
+  if (!response.ok) {
+    return makeStatusResult(currentVersion, "error", `Registry check failed with HTTP ${response.status}.`);
+  }
+  const body = (await response.json()) as { version?: unknown };
+  if (typeof body.version !== "string") {
+    return makeStatusResult(currentVersion, "error", "Registry response did not include a valid version field.");
+  }
+  return evaluateLatestVersion(currentVersion, body.version);
+}
+
 /**
  * Manual-only npm registry update check. Never called automatically.
  */
@@ -43,59 +90,9 @@ export async function checkUpdate(options: CheckUpdateOptions = {}): Promise<Che
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(timeoutMs),
     });
-
-    if (response.status === 404) {
-      return {
-        packageName: PACKAGE_NAME,
-        currentVersion,
-        latestVersion: null,
-        updateAvailable: false,
-        status: "not-published",
-        message: `${PACKAGE_NAME} is not yet published on npm (local version ${currentVersion}).`,
-      };
-    }
-    if (!response.ok) {
-      return {
-        packageName: PACKAGE_NAME,
-        currentVersion,
-        latestVersion: null,
-        updateAvailable: false,
-        status: "error",
-        message: `Registry check failed with HTTP ${response.status}.`,
-      };
-    }
-    const body = (await response.json()) as { version?: unknown };
-    const latestVersion = typeof body.version === "string" ? body.version : null;
-    if (latestVersion === null) {
-      return {
-        packageName: PACKAGE_NAME,
-        currentVersion,
-        latestVersion: null,
-        updateAvailable: false,
-        status: "error",
-        message: "Registry response did not include a valid version field.",
-      };
-    }
-    const updateAvailable = isNewerVersion(latestVersion, currentVersion);
-    return {
-      packageName: PACKAGE_NAME,
-      currentVersion,
-      latestVersion,
-      updateAvailable,
-      status: updateAvailable ? "update-available" : "up-to-date",
-      message: updateAvailable
-        ? `Update available: ${currentVersion} -> ${latestVersion}. Run: npm install -g ${PACKAGE_NAME}@latest`
-        : `${PACKAGE_NAME} is up to date (${currentVersion}).`,
-    };
+    return await parseRegistryResponse(response, currentVersion);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    return {
-      packageName: PACKAGE_NAME,
-      currentVersion,
-      latestVersion: null,
-      updateAvailable: false,
-      status: "error",
-      message: `Could not reach npm registry: ${detail}`,
-    };
+    return makeStatusResult(currentVersion, "error", `Could not reach npm registry: ${detail}`);
   }
 }

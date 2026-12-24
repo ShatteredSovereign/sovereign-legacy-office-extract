@@ -52,7 +52,7 @@ function extractZipBuffer(buf: Uint8Array, limits: ResolvedLimits, startMs: numb
   if (!zip.ok) return makeFailure("rejected", zip.reason, buf.length, startMs);
   const { archive } = zip;
   const odfFmt = detectOdfFormat(archive);
-  if (odfFmt) return extractOdf(archive, odfFmt, buf.length, limits, startMs);
+  if (odfFmt) return extractOdf({ archive, format: odfFmt, bytesRead: buf.length, limits, startMs });
   const isOoxml =
     archive.hasEntry("[Content_Types].xml") &&
     archive.entries.some((e) => e.name.startsWith("word/") || e.name.startsWith("xl/") || e.name.startsWith("ppt/"));

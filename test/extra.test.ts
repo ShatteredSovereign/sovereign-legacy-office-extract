@@ -7,8 +7,8 @@ import {
   decodeCp1252,
   extractBuffer,
   isNewerVersion,
-  runCli,
 } from "../src/index.js";
+import { runCli } from "../src/cli.js";
 import { buildOdf, buildOle2, buildZip } from "./helpers.js";
 
 let tmpDir = "";
@@ -169,5 +169,17 @@ describe("Additional branch & hostile coverage", () => {
       '<office:document-content><table:table table:name="B"><table:table-row table:number-rows-repeated="2000000"><table:table-cell><text:p>x</text:p></table:table-cell></table:table-row></table:table></office:document-content>',
     );
     expect(extractBuffer(odsRowBomb).status).toBe("rejected");
+  });
+});
+
+describe("refactor branch coverage", () => {
+  it("covers version parsing and RTF leading-whitespace detection", () => {
+    expect(isNewerVersion("invalid", "0.1.0")).toBe(true);
+    expect(isNewerVersion("0.2.0", "0.1.0")).toBe(true);
+    expect(isNewerVersion("0.1.1", "0.1.1")).toBe(false);
+    const rtfWithWs = new TextEncoder().encode("   \t\n{\\rtf1\\ansi Hello\\~World\\_Dash\\\nLine2}");
+    const res = extractBuffer(rtfWithWs);
+    expect(res.ok).toBe(true);
+    expect(res.text).toContain("Hello World-Dash");
   });
 });
