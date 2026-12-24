@@ -1,3 +1,8 @@
+/**
+ * Binary Word 97-2003 (.doc) FIB/CLX piece-table text extractor.
+ *
+ * @packageDocumentation
+ */
 import { decodeCp1252, decodeUtf16Le, normalizeAndCapText } from "./encoding.js";
 import type { Ole2Container } from "./ole2.js";
 import type { ExtractionResult, ResolvedLimits } from "./types.js";
@@ -14,7 +19,8 @@ function readFibClx(view: DataView, byteLength: number, fcLcbCountOff: number): 
   if (fcLcbCountOff + 2 > byteLength) return { fcClx: 0, lcbClx: 0 };
   const cbRgFcLcb = view.getUint16(fcLcbCountOff, true);
   const clxOff = fcLcbCountOff + 2 + 33 * 8;
-  if (cbRgFcLcb <= 33 || clxOff + 8 > byteLength) return { fcClx: 0, lcbClx: 0 };
+  const CLX_FIB_INDEX = 33;
+  if (cbRgFcLcb <= CLX_FIB_INDEX || clxOff + 8 > byteLength) return { fcClx: 0, lcbClx: 0 };
   return { fcClx: view.getUint32(clxOff, true), lcbClx: view.getUint32(clxOff + 4, true) };
 }
 
@@ -107,7 +113,8 @@ function decodePlcPcd(spec: PlcPcdSpec): string | null {
 function findPcdtInClx(tableStream: Uint8Array, start: number, end: number): { plcStart: number; lcbPcdt: number } | null {
   const view = new DataView(tableStream.buffer, tableStream.byteOffset, tableStream.byteLength);
   let pos = start;
-  for (let guard = 0; guard < 1024 && pos < end; guard++) {
+  const MAX_CLX_GRPPRL_SKIP = 1024;
+  for (let guard = 0; guard < MAX_CLX_GRPPRL_SKIP && pos < end; guard++) {
     const clxt = tableStream[pos] ?? 0;
     if (clxt === 0x01) {
       if (pos + 3 > end) return null;
@@ -186,6 +193,7 @@ function tryExtractDocPieces(
   return extractPiecesFromClx(wordDoc, tableStream, fib, maxChars);
 }
 
+/** Extract text and review flags from a legacy binary Word (.doc) OLE2 container. */
 export function extractDoc(
   container: Ole2Container,
   bytesRead: number,

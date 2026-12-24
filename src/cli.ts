@@ -1,3 +1,8 @@
+/**
+ * Programmatic CLI dispatcher for sovereign-legacy-office-extract.
+ *
+ * @packageDocumentation
+ */
 import * as fs from "node:fs/promises";
 import { checkUpdate } from "./checkUpdate.js";
 import { getDiagnosticCrossHint } from "./crossHints.js";
@@ -5,6 +10,7 @@ import { extractFile } from "./extract.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
 import { formatResultText } from "./format.js";
 
+/** Injectable standard streams and TTY flags for CLI execution. */
 export interface CliIo {
   readonly stdout: (s: string) => void;
   readonly stderr: (s: string) => void;
@@ -148,6 +154,7 @@ const CMD_TABLE: Readonly<Record<string, (args: readonly string[], io: CliIo) =>
   feedback: runFeedbackCmd,
 };
 
+/** Parse CLI arguments and run extraction, update check, or feedback commands. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const interactive = Boolean(io.isTTY) && !env["CI"];

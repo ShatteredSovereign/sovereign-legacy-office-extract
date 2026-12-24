@@ -1,3 +1,8 @@
+/**
+ * OpenDocument (.odt, .ods, .odp) archive validation and extraction.
+ *
+ * @packageDocumentation
+ */
 import { extractOdpSlides, extractOdtText } from "./odfText.js";
 import { normalizeAndCapText } from "./encoding.js";
 import { detectHostileXmlProlog, tokenizeXml, type XmlToken } from "./odfXml.js";
@@ -31,7 +36,8 @@ interface OdsState {
 }
 
 function clampRepeat(rep: number, attrName: string, st: OdsState, limits: ResolvedLimits): number {
-  if (rep > 1_000_000) {
+  const MAX_ODF_REPEAT_COUNT = 1_000_000;
+  if (rep > MAX_ODF_REPEAT_COUNT) {
     st.rejectedBomb = true;
     st.warnings.push(`Rejected ODS billion-cell bomb (${attrName}=${rep}).`);
     return 0;
@@ -145,6 +151,7 @@ function extractOdsSheets(tokens: readonly XmlToken[], limits: ResolvedLimits): 
   return st;
 }
 
+/** Identify whether a ZIP archive is an ODT, ODS, or ODP OpenDocument file. */
 export function detectOdfFormat(archive: ZipArchive): LegacyFormat | null {
   if (archive.hasEntry("mimetype")) {
     const mimeRes = archive.readEntry("mimetype");
@@ -214,6 +221,7 @@ export interface ExtractOdfRequest {
   readonly startMs: number;
 }
 
+/** Extract text, sheets, or slides from an OpenDocument (.odt/.ods/.odp) buffer. */
 export function extractOdf(req: ExtractOdfRequest): ExtractionResult {
   const { archive, format, bytesRead, limits, startMs } = req;
   const entryCount = archive.entries.length;

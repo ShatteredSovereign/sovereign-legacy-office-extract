@@ -1,3 +1,8 @@
+/**
+ * Binary PowerPoint 97-2003 (.ppt) record-stream slide text extractor.
+ *
+ * @packageDocumentation
+ */
 import { decodeCp1252, decodeUtf16Le, normalizeAndCapText } from "./encoding.js";
 import type { Ole2Container } from "./ole2.js";
 import type { ExtractionResult, ResolvedLimits, SlideData } from "./types.js";

@@ -1,3 +1,8 @@
+/**
+ * Pre-filled GitHub issue URL builder for user-reviewed feedback.
+ *
+ * @packageDocumentation
+ */
 import * as os from "node:os";
 import type { FeedbackOptions } from "./types.js";
 
@@ -39,6 +44,7 @@ function setRedacted(params: URLSearchParams, key: string, value: string | undef
   if (value) params.set(key, redactText(value));
 }
 
+/** Construct a pre-filled GitHub new-issue URL from sanitized feedback fields. */
 export function buildFeedbackUrl(options: FeedbackOptions): string {
   const params = new URLSearchParams();
   const version = options.packageVersion ?? PACKAGE_VERSION;

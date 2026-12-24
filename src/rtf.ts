@@ -1,3 +1,8 @@
+/**
+ * Rich Text Format (.rtf) control-word and group text extractor.
+ *
+ * @packageDocumentation
+ */
 import { cp1252ByteToChar, normalizeAndCapText } from "./encoding.js";
 import type { ExtractionResult, ResolvedLimits } from "./types.js";
 
@@ -44,6 +49,7 @@ interface RtfCursor {
 const RTF_HEADER = [0x7b, 0x5c, 0x72, 0x74, 0x66] as const;
 const ASCII_WS = new Set([0x20, 0x09, 0x0a, 0x0d]);
 
+/** Return true when `buf` begins with the `{\\rtf` header signature. */
 export function isRtfBuffer(buf: Uint8Array): boolean {
   let i = 0;
   const limit = Math.min(buf.length, 32);

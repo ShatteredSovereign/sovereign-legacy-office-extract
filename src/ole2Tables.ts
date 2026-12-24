@@ -1,3 +1,8 @@
+/**
+ * OLE2 header, FAT/DIFAT/MiniFAT allocation tables, and directory entry parsers.
+ *
+ * @packageDocumentation
+ */
 import { decodeUtf16Le } from "./encoding.js";
 import type { ResolvedLimits } from "./types.js";
 
@@ -8,6 +13,7 @@ const FATSECT = 0xfffffffd;
 const DIFSECT = 0xfffffffc;
 export const MAXREGSECT = 0xfffffffa;
 
+/** One parsed 128-byte OLE2 directory entry describing a storage or stream. */
 export interface Ole2DirectoryEntry {
   readonly name: string;
   readonly objectType: number;
@@ -15,6 +21,7 @@ export interface Ole2DirectoryEntry {
   readonly size: number;
 }
 
+/** Parsed OLE2 compound document tables ready for stream extraction. */
 export interface Ole2Container {
   readonly sectorSize: number;
   readonly miniSectorSize: number;
@@ -40,6 +47,7 @@ export function isOle2Buffer(buf: Uint8Array): boolean {
   return true;
 }
 
+/** Decoded 512-byte OLE2 compound-file header fields. */
 export interface ParsedHeader {
   readonly majorVersion: number;
   readonly sectorSize: number;
@@ -53,8 +61,20 @@ export interface ParsedHeader {
   readonly numDifatSectors: number;
 }
 
+const OLE2_HEADER_BYTES = 512;
+const HDR_NUM_FAT_SECTORS_OFF = 44;
+const HDR_FIRST_DIR_SECTOR_OFF = 48;
+const HDR_MINI_CUTOFF_OFF = 56;
+const DEFAULT_MINI_CUTOFF_BYTES = 4096;
+const HDR_FIRST_MINIFAT_OFF = 60;
+const HDR_NUM_MINIFAT_OFF = 64;
+const HDR_FIRST_DIFAT_OFF = 68;
+const HDR_NUM_DIFAT_OFF = 72;
+const HEADER_DIFAT_ENTRIES = 109;
+
+/** Parse and validate the 512-byte OLE2 compound-file header. */
 export function parseHeader(buf: Uint8Array): ParsedHeader | string {
-  if (buf.length < 512) return "OLE2 header truncated (fewer than 512 bytes).";
+  if (buf.length < OLE2_HEADER_BYTES) return "OLE2 header truncated (fewer than 512 bytes).";
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const byteOrder = view.getUint16(28, true);
   if (byteOrder !== 0xfffe) return `Invalid OLE2 byte order marker: 0x${byteOrder.toString(16)}.`;
@@ -73,13 +93,13 @@ export function parseHeader(buf: Uint8Array): ParsedHeader | string {
     majorVersion,
     sectorSize: 1 << sectorShift,
     miniSectorSize: 1 << miniSectorShift,
-    numFatSectors: view.getUint32(44, true),
-    firstDirSector: view.getUint32(48, true),
-    miniStreamCutoff: view.getUint32(56, true) || 4096,
-    firstMiniFatSector: view.getUint32(60, true),
-    numMiniFatSectors: view.getUint32(64, true),
-    firstDifatSector: view.getUint32(68, true),
-    numDifatSectors: view.getUint32(72, true),
+    numFatSectors: view.getUint32(HDR_NUM_FAT_SECTORS_OFF, true),
+    firstDirSector: view.getUint32(HDR_FIRST_DIR_SECTOR_OFF, true),
+    miniStreamCutoff: view.getUint32(HDR_MINI_CUTOFF_OFF, true) || DEFAULT_MINI_CUTOFF_BYTES,
+    firstMiniFatSector: view.getUint32(HDR_FIRST_MINIFAT_OFF, true),
+    numMiniFatSectors: view.getUint32(HDR_NUM_MINIFAT_OFF, true),
+    firstDifatSector: view.getUint32(HDR_FIRST_DIFAT_OFF, true),
+    numDifatSectors: view.getUint32(HDR_NUM_DIFAT_OFF, true),
   };
 }
 
@@ -87,6 +107,7 @@ function sectorOffset(sectorId: number, sectorSize: number): number {
   return (sectorId + 1) * sectorSize;
 }
 
+/** Collect FAT sector IDs from the header DIFAT array and any chained DIFAT sectors. */
 export function collectFatSectorIds(
   buf: Uint8Array,
   header: ParsedHeader,
@@ -94,7 +115,7 @@ export function collectFatSectorIds(
 ): { readonly ids: number[]; readonly error?: string } {
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const ids: number[] = [];
-  for (let i = 0; i < 109; i++) {
+  for (let i = 0; i < HEADER_DIFAT_ENTRIES; i++) {
     const sid = view.getUint32(76 + i * 4, true);
     if (sid <= MAXREGSECT) ids.push(sid);
   }
@@ -116,6 +137,7 @@ export function collectFatSectorIds(
   return { ids };
 }
 
+/** Assemble the flat File Allocation Table (FAT) from its sector IDs. */
 export function buildFatTable(
   buf: Uint8Array,
   fatIds: readonly number[],
@@ -142,6 +164,7 @@ export function buildFatTable(
   return { fat };
 }
 
+/** Follow a cycle-checked FAT/MiniFAT sector chain up to `maxSectors`. */
 export function walkChain(
   table: Uint32Array,
   startSector: number,
@@ -170,6 +193,7 @@ export function walkChain(
   return { chain };
 }
 
+/** Read and concatenate a sector chain from the OLE2 buffer within `maxBytes`. */
 export function readSectors(
   buf: Uint8Array,
   chain: readonly number[],
@@ -204,6 +228,7 @@ function parseDirEntryAt(dirData: Uint8Array, view: DataView, base: number, majo
   return { name: rawName.replaceAll("\0", ""), objectType, startSector, size };
 }
 
+/** Decode all 128-byte directory entries from the OLE2 directory stream. */
 export function parseDirectoryEntries(dirData: Uint8Array, majorVersion: number): Ole2DirectoryEntry[] {
   const entries: Ole2DirectoryEntry[] = [];
   const view = new DataView(dirData.buffer, dirData.byteOffset, dirData.byteLength);
@@ -215,6 +240,7 @@ export function parseDirectoryEntries(dirData: Uint8Array, majorVersion: number)
   return entries;
 }
 
+/** Load and decode the OLE2 MiniFAT table for small streams. */
 export function loadMiniFat(
   buf: Uint8Array,
   fat: Uint32Array,
@@ -227,7 +253,7 @@ export function loadMiniFat(
   const walked = walkChain(fat, header.firstMiniFatSector, Math.min(header.numMiniFatSectors + 8, limits.maxOleSectors));
   if (walked.error) return { miniFat: new Uint32Array(0), error: walked.error };
   const raw = readSectors(buf, walked.chain, header.sectorSize, limits.maxOleStreamBytes);
-  if (raw.error) return { miniFat: new Uint8Array(0) as unknown as Uint32Array, error: raw.error };
+  if (raw.error) return { miniFat: new Uint32Array(0), error: raw.error };
   const count = raw.data.length >>> 2;
   const view = new DataView(raw.data.buffer, raw.data.byteOffset, raw.data.byteLength);
   const miniFat = new Uint32Array(count);
