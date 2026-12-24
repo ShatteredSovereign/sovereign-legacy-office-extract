@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-12-24)
+
+- Added zero-telemetry offline build-age hint on interactive stderr once a build is >90 days old (baked `TOOL_RELEASE_DATE`; silent in CI, pipes, `--json`, `--quiet`, and `NO_UPDATE_NOTIFIER`; zero network calls or state files).
+- Added explicit opt-in `update [--dry-run] [--json]` and `check-update --apply [--dry-run] [--json]` commands that upgrade global installs without a shell and never modify local `node_modules` or source checkouts.
+
 ## 0.1.1 (2026-12-24)
 
 - Patch release to validate npm OIDC Trusted Publishing with SLSA provenance.

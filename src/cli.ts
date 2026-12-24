@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 import * as fs from "node:fs/promises";
-import { checkUpdate } from "./checkUpdate.js";
+import { handleUpdateCommand } from "./updateCommand.js";
+import type { CommandRunner } from "./updateCommand.js";
 import { getDiagnosticCrossHint } from "./crossHints.js";
 import { extractFile } from "./extract.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
@@ -16,6 +17,9 @@ export interface CliIo {
   readonly stderr: (s: string) => void;
   readonly isTTY?: boolean;
   readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly fetchImpl?: typeof fetch;
+  readonly scriptPath?: string;
+  readonly commandRunner?: CommandRunner;
 }
 
 function buildHelpText(interactive: boolean): string {
@@ -24,7 +28,8 @@ function buildHelpText(interactive: boolean): string {
     "",
     "Usage:",
     "  sovereign-legacy-office-extract extract <file> [--json] [--max-chars N]",
-    "  sovereign-legacy-office-extract check-update [--json]",
+    "  sovereign-legacy-office-extract check-update [--apply] [--dry-run] [--json]",
+    "  sovereign-legacy-office-extract update [--dry-run] [--json]",
     "  sovereign-legacy-office-extract feedback --bug|--feature [--title TEXT] [--summary TEXT] [--logs TEXT] [--json]",
     "  sovereign-legacy-office-extract --help | --version",
   ];
@@ -108,11 +113,11 @@ async function readMagicSample(filePath: string): Promise<Uint8Array | undefined
 }
 
 async function runCheckUpdateCmd(args: readonly string[], io: CliIo): Promise<number> {
-  const json = args.includes("--json");
-  const res = await checkUpdate();
-  if (json) io.stdout(JSON.stringify(res, null, 2));
-  else io.stdout(res.message);
-  return res.status === "error" ? 1 : 0;
+  return handleUpdateCommand("check-update", args, io);
+}
+
+async function runUpdateCmd(args: readonly string[], io: CliIo): Promise<number> {
+  return handleUpdateCommand("update", args, io);
 }
 
 function runFeedbackCmd(args: readonly string[], io: CliIo): number {
@@ -151,6 +156,7 @@ const VERSION_CMDS = new Set(["-v", "--version"]);
 const CMD_TABLE: Readonly<Record<string, (args: readonly string[], io: CliIo) => Promise<number> | number>> = {
   extract: runExtractCmd,
   "check-update": runCheckUpdateCmd,
+  update: runUpdateCmd,
   feedback: runFeedbackCmd,
 };
 

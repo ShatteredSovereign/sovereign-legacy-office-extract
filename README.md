@@ -59,6 +59,10 @@ sovereign-legacy-office-extract extract ledger.xls --json --max-chars 50000
 # Manual-only npm update check (never runs automatically)
 sovereign-legacy-office-extract check-update
 
+# Explicit opt-in self-update (global installs only; local/npx prints the exact upgrade command)
+sovereign-legacy-office-extract update --dry-run
+sovereign-legacy-office-extract update
+
 # Generate a redacted GitHub bug report or feature request URL
 sovereign-legacy-office-extract feedback --bug --summary "Details here"
 sovereign-legacy-office-extract feedback --feature --summary "Proposal here"
