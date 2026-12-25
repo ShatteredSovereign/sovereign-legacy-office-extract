@@ -34,7 +34,7 @@ function readMiniStream(req: MiniStreamRequest): Uint8Array | null {
   const maxSectors = Math.min(Math.ceil(req.entry.size / req.miniSectorSize) + 2, req.limits.maxOleSectors);
   const walked = walkChain(req.miniFat, req.entry.startSector, maxSectors);
   if (walked.error) return null;
-  const cap = Math.min(req.entry.size, req.limits.maxOleStreamBytes);
+  const cap = Math.min(req.entry.size, walked.chain.length * req.miniSectorSize, req.limits.maxOleStreamBytes);
   const out = new Uint8Array(cap);
   let written = 0;
   for (const msid of walked.chain) {
