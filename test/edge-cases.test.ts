@@ -1,3 +1,4 @@
+import { decodeXmlEntities } from "../src/odfXml.js";
 import { describe, expect, it } from "vitest";
 import {
   checkUpdate,
@@ -126,5 +127,19 @@ describe("Edge cases, red-team evasions, and branch coverage", () => {
       fetchImpl: (async () => new Response(JSON.stringify({}), { status: 200 })) as typeof fetch,
     });
     expect(badJson.status).toBe("error");
+  });
+});
+
+describe("failure-mode hardening regressions", () => {
+  it("does not leak Object.prototype properties for RTF control words like \\constructor or \\toString", () => {
+    const rtf = Buffer.from("{\\rtf1\\ansi \\constructor \\toString \\valueOf Hello}", "ascii");
+    const res = extractBuffer(rtf);
+    expect(res.ok).toBe(true);
+    expect(res.text).toBe("Hello");
+    expect(res.text).not.toContain("function");
+  });
+
+  it("does not leak Object.prototype entities or lone UTF-16 surrogates in ODF XML", () => {
+    expect(decodeXmlEntities("&constructor; &toString; &#xD800; &amp;")).toBe("&constructor; &toString; &#xD800; &");
   });
 });

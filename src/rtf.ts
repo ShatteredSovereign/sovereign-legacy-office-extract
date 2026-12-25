@@ -15,18 +15,18 @@ const IGNORED_DESTINATIONS = new Set([
   "fldinst", "bkmkstart", "bkmkend", "xe", "tc", "rxe",
 ]);
 
-const SPECIAL_WORDS: Record<string, string> = {
-  par: "\n",
-  line: "\n",
-  tab: "\t",
-  emdash: "\u2014",
-  endash: "\u2013",
-  lquote: "\u2018",
-  rquote: "\u2019",
-  ldblquote: "\u201c",
-  rdblquote: "\u201d",
-  bullet: "\u2022",
-};
+const SPECIAL_WORDS: ReadonlyMap<string, string> = new Map<string, string>([
+  ["par", "\n"],
+  ["line", "\n"],
+  ["tab", "\t"],
+  ["emdash", "\u2014"],
+  ["endash", "\u2013"],
+  ["lquote", "\u2018"],
+  ["rquote", "\u2019"],
+  ["ldblquote", "\u201c"],
+  ["rdblquote", "\u201d"],
+  ["bullet", "\u2022"],
+]);
 
 interface RtfGroupState {
   uc: number;
@@ -74,15 +74,15 @@ function emitChar(c: RtfCursor, ch: string, maxChars: number): void {
   }
 }
 
-const SYMBOL_ESCAPES: Readonly<Record<string, string>> = {
-  "\\": "\\",
-  "{": "{",
-  "}": "}",
-  "~": " ",
-  "_": "-",
-  "\n": "\n",
-  "\r": "\n",
-};
+const SYMBOL_ESCAPES: ReadonlyMap<string, string> = new Map<string, string>([
+  ["\\", "\\"],
+  ["{", "{"],
+  ["}", "}"],
+  ["~", " "],
+  ["_", "-"],
+  ["\n", "\n"],
+  ["\r", "\r"],
+]);
 
 function handleHexEscape(c: RtfCursor, maxChars: number): void {
   if (c.pos + 2 > c.len) return;
@@ -101,7 +101,7 @@ function handleSymbolEscape(c: RtfCursor, sym: string, maxChars: number): void {
     handleHexEscape(c, maxChars);
     return;
   }
-  const literal = SYMBOL_ESCAPES[sym];
+  const literal = SYMBOL_ESCAPES.get(sym);
   if (literal !== undefined) emitChar(c, literal, maxChars);
 }
 
@@ -153,7 +153,7 @@ function applyControlWord(c: RtfCursor, word: string, param: number | null, maxC
     return;
   }
   if (param !== null && applyParamControlWord(c, word, param, maxChars)) return;
-  const mapped = SPECIAL_WORDS[word];
+  const mapped = SPECIAL_WORDS.get(word);
   if (mapped !== undefined) emitChar(c, mapped, maxChars);
 }
 

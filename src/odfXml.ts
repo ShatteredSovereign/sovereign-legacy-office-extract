@@ -11,19 +11,23 @@ export interface XmlToken {
   readonly text: string;
 }
 
-const NAMED_ENTITIES: Readonly<Record<string, string>> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-};
+const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map<string, string>([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
+
+function isValidCodePoint(cp: number): boolean {
+  if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return false;
+  return cp < 0xd800 || cp > 0xdfff;
+}
 
 function decodeNumericEntity(entity: string): string | null {
   const isHex = entity.startsWith("#x") || entity.startsWith("#X");
   const cp = Number.parseInt(isHex ? entity.slice(2) : entity.slice(1), isHex ? 16 : 10);
-  if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return null;
-  return String.fromCodePoint(cp);
+  return isValidCodePoint(cp) ? String.fromCodePoint(cp) : null;
 }
 
 /**
@@ -40,7 +44,8 @@ export function detectHostileXmlProlog(xml: string): string | null {
 export function decodeXmlEntities(raw: string): string {
   if (!raw.includes("&")) return raw;
   return raw.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (full, ent: string) => {
-    if (ent in NAMED_ENTITIES) return NAMED_ENTITIES[ent] ?? full;
+    const named = NAMED_ENTITIES.get(ent);
+    if (named !== undefined) return named;
     if (ent.startsWith("#")) return decodeNumericEntity(ent) ?? full;
     return full;
   });

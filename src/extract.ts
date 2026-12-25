@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import { constants as fsConstants } from "node:fs";
 import * as fs from "node:fs/promises";
 import { extractDoc } from "./doc.js";
 import { detectOdfFormat, extractOdf } from "./odf.js";
@@ -89,15 +90,29 @@ export function extractBuffer(buf: Uint8Array, options: ExtractOptions = {}): Ex
 /**
  * Safely reads a regular (non-symlink) file within maxBytes and extracts its text.
  */
+async function openRegularFile(filePath: string, maxBytes: number, startMs: number): Promise<Uint8Array | ExtractionResult> {
+  const lst = await fs.lstat(filePath);
+  if (lst.isSymbolicLink()) return makeFailure("rejected", "Refused to read symbolic link.", 0, startMs);
+  if (!lst.isFile()) return makeFailure("rejected", "Path is not a regular file.", 0, startMs);
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+  const fh = await fs.open(filePath, flags);
+  try {
+    const st = await fh.stat();
+    if (!st.isFile()) return makeFailure("rejected", "Path is not a regular file.", 0, startMs);
+    if (st.size > maxBytes) {
+      return makeFailure("rejected", `File size (${st.size} bytes) exceeds maxBytes limit (${maxBytes}).`, 0, startMs);
+    }
+    return new Uint8Array(await fh.readFile());
+  } finally {
+    await fh.close();
+  }
+}
+
+/** Safely reads a regular (non-symlink) file within maxBytes and extracts its text. */
 export async function extractFile(filePath: string, options: ExtractOptions = {}): Promise<ExtractionResult> {
   const startMs = performance.now();
   const limits = resolveLimits(options.limits);
-  const st = await fs.lstat(filePath);
-  if (st.isSymbolicLink()) return makeFailure("rejected", "Refused to read symbolic link.", 0, startMs);
-  if (!st.isFile()) return makeFailure("rejected", "Path is not a regular file.", 0, startMs);
-  if (st.size > limits.maxBytes) {
-    return makeFailure("rejected", `File size (${st.size} bytes) exceeds maxBytes limit (${limits.maxBytes}).`, 0, startMs);
-  }
-  const buf = await fs.readFile(filePath);
-  return extractBuffer(buf, { ...options, fileName: options.fileName ?? filePath });
+  const opened = await openRegularFile(filePath, limits.maxBytes, startMs);
+  if (!(opened instanceof Uint8Array)) return opened;
+  return extractBuffer(opened, { ...options, fileName: options.fileName ?? filePath });
 }
