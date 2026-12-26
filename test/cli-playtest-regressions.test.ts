@@ -41,6 +41,38 @@ describe("CLI play-test P0/P1 regressions", () => {
     }
   });
 
+  it("rejects unknown flags on every CLI entry point with a non-zero exit", async () => {
+    const rtfPath = path.join(tmpDir, "flags.rtf");
+    await fs.writeFile(rtfPath, "{\\rtf1 Hello world}");
+    const cases: ReadonlyArray<readonly [readonly string[], RegExp]> = [
+      [["extract", rtfPath, "--bogus"], /unknown option for extract: --bogus/],
+      [["extract", rtfPath, "-Z"], /unknown option for extract: -Z/],
+      [["extract", rtfPath, "--unknown=1"], /unknown option for extract: --unknown=1/],
+      [["feedback", "--bug", "--bogus"], /unknown option for feedback: --bogus/],
+      [["feedback", "--feature", "-Z"], /unknown option for feedback: -Z/],
+      [["feedback", "--bug", "--unknown=1"], /unknown option for feedback: --unknown=1/],
+      [["check-update", "--bogus"], /Unknown option for check-update: --bogus/],
+      [["check-update", "-Z"], /Unknown option for check-update: -Z/],
+      [["check-update", "--unknown=1"], /Unknown option for check-update: --unknown=1/],
+      [["update", "--bogus"], /Unknown option for update: --bogus/],
+      [["update", "-Z"], /Unknown option for update: -Z/],
+      [["update", "--unknown=1"], /Unknown option for update: --unknown=1/],
+      [["--help", "--bogus"], /unknown option for --help: --bogus/],
+      [["--help", "-Z"], /unknown option for --help: -Z/],
+      [["-h", "--unknown=1"], /unknown option for -h: --unknown=1/],
+      [["help", "--bogus"], /unknown option for help: --bogus/],
+      [["--version", "--bogus"], /unknown option for --version: --bogus/],
+      [["--version", "-Z"], /unknown option for --version: -Z/],
+      [["-v", "--unknown=1"], /unknown option for -v: --unknown=1/],
+    ];
+    for (const [args, pattern] of cases) {
+      const cap = capture();
+      expect(await runCli(args, cap.io)).toBe(2);
+      expect(cap.err.join("")).toMatch(pattern);
+      expect(cap.out.join("")).toBe("");
+    }
+  });
+
   it("rejects unknown extract/feedback flags and incomplete numeric caps (FM-029)", async () => {
     const rtfPath = path.join(tmpDir, "ok.rtf");
     await fs.writeFile(rtfPath, "{\\rtf1 Hello world}");

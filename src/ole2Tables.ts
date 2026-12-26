@@ -206,10 +206,10 @@ export function readSectors(
   for (const sid of chain) {
     if (written >= totalBytes) break;
     const off = sectorOffset(sid, sectorSize);
-    if (off < 0 || off >= buf.length) {
-      return { data: new Uint8Array(0), error: `OLE2 stream sector ${sid} out of file bounds.` };
+    if (off < 0 || off + sectorSize > buf.length) {
+      return { data: new Uint8Array(0), error: `OLE2 stream sector ${sid} truncated or out of file bounds.` };
     }
-    const avail = Math.min(sectorSize, buf.length - off, totalBytes - written);
+    const avail = Math.min(sectorSize, totalBytes - written);
     out.set(buf.subarray(off, off + avail), written);
     written += avail;
   }
