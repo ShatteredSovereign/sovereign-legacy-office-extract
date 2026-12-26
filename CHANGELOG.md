@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- CLI command dispatch uses a `Map` so prototype-chain tokens (`constructor`, `__proto__`, `toString`) fail closed as unknown commands instead of throwing.
+- `extract` and `feedback` reject unknown flags; `--max-chars` accepts only canonical positive integers and requires a value.
+- RTF extraction records `maxChars` truncation even when trailing whitespace is trimmed, and reports unbalanced groups as `partial` with `reviewRequired`.
+- ODF MIME and inline-tag lookups use `Map` so untrusted `constructor` tokens cannot leak `Object.prototype` values.
+
 ## 0.2.0 (2026-12-24)
 
 - Added zero-telemetry offline build-age hint on interactive stderr once a build is >90 days old (baked `TOOL_RELEASE_DATE`; silent in CI, pipes, `--json`, `--quiet`, and `NO_UPDATE_NOTIFIER`; zero network calls or state files).

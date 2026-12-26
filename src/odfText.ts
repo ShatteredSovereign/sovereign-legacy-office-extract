@@ -6,10 +6,10 @@
 import type { XmlToken } from "./odfXml.js";
 import type { ResolvedLimits, SlideData } from "./types.js";
 
-const ODT_INLINE_MAP: Readonly<Record<string, string>> = {
-  "text:tab": "\t",
-  "text:line-break": "\n",
-};
+const ODT_INLINE_MAP: ReadonlyMap<string, string> = new Map<string, string>([
+  ["text:tab", "\t"],
+  ["text:line-break", "\n"],
+]);
 
 function inlineOdtToken(t: XmlToken): string {
   if (t.kind === "text") return t.text;
@@ -18,7 +18,7 @@ function inlineOdtToken(t: XmlToken): string {
     const count = Math.min(Number.parseInt(t.attrs.get("text:c") ?? "1", 10) || 1, 64);
     return " ".repeat(Math.max(1, count));
   }
-  return ODT_INLINE_MAP[t.name] ?? "";
+  return ODT_INLINE_MAP.get(t.name) ?? "";
 }
 
 /** Return true when an ODF XML tag name represents a paragraph or heading block. */

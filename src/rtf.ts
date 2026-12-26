@@ -41,6 +41,8 @@ interface RtfCursor {
   skipChars: number;
   out: string;
   depthExceeded: boolean;
+  outputCapped: boolean;
+  unmatchedClose: boolean;
 }
 
 /**
@@ -69,9 +71,8 @@ function emitChar(c: RtfCursor, ch: string, maxChars: number): void {
     c.skipChars--;
     return;
   }
-  if (c.out.length <= maxChars) {
-    c.out += ch;
-  }
+  if (c.out.length < maxChars) c.out += ch;
+  else c.outputCapped = true;
 }
 
 const SYMBOL_ESCAPES: ReadonlyMap<string, string> = new Map<string, string>([
@@ -124,8 +125,9 @@ function readControlWord(c: RtfCursor): { readonly word: string; readonly param:
 
 function emitRtfUnicode(c: RtfCursor, st: RtfGroupState, param: number, maxChars: number): void {
   const code = param < 0 ? param + 65536 : param;
-  if (!st.skip && c.out.length <= maxChars) {
-    c.out += String.fromCharCode(code & 0xffff);
+  if (!st.skip) {
+    if (c.out.length < maxChars) c.out += String.fromCharCode(code & 0xffff);
+    else c.outputCapped = true;
   }
   c.skipChars = st.uc;
 }
@@ -174,15 +176,17 @@ function pushRtfGroup(c: RtfCursor, maxDepth: number): void {
   c.stack.push({ uc: parent.uc, skip: parent.skip });
 }
 
+function popRtfGroup(c: RtfCursor): void {
+  if (c.stack.length > 0) c.stack.pop();
+  else c.unmatchedClose = true;
+  c.skipChars = 0;
+}
+
 function stepRtfToken(c: RtfCursor, limits: ResolvedLimits): void {
   const ch = c.text[c.pos] ?? "";
   c.pos++;
   if (ch === "{") return pushRtfGroup(c, limits.maxNestingDepth);
-  if (ch === "}") {
-    if (c.stack.length > 0) c.stack.pop();
-    c.skipChars = 0;
-    return;
-  }
+  if (ch === "}") return popRtfGroup(c);
   if (ch === "\\") return handleBackslash(c, limits.maxChars);
   if (ch !== "\r" && ch !== "\n") emitChar(c, ch, limits.maxChars);
 }
@@ -211,51 +215,32 @@ export function extractRtf(
   const decoder = new TextDecoder("latin1");
   const text = decoder.decode(buf);
   const c: RtfCursor = {
-    pos: 0,
-    len: text.length,
-    text,
-    stack: [],
-    skipChars: 0,
-    out: "",
-    depthExceeded: false,
+    pos: 0, len: text.length, text, stack: [], skipChars: 0, out: "",
+    depthExceeded: false, outputCapped: false, unmatchedClose: false,
   };
 
-  while (c.pos < c.len && !c.depthExceeded) {
-    stepRtfToken(c, limits);
-  }
+  while (c.pos < c.len && !c.depthExceeded) stepRtfToken(c, limits);
+  return finishRtfExtract(c, buf.length, limits, startMs);
+}
 
+function finishRtfExtract(c: RtfCursor, bytesRead: number, limits: ResolvedLimits, startMs: number): ExtractionResult {
+  const durationMs = Math.max(0, performance.now() - startMs);
   if (c.depthExceeded) {
     return {
-      ok: false,
-      format: "rtf",
-      status: "rejected",
-      reviewRequired: true,
+      ok: false, format: "rtf", status: "rejected", reviewRequired: true,
       warnings: [`RTF group nesting depth exceeded limit (${limits.maxNestingDepth}).`],
-      text: "",
-      stats: {
-        bytesRead: buf.length,
-        charsExtracted: 0,
-        truncated: false,
-        durationMs: Math.max(0, performance.now() - startMs),
-      },
+      text: "", stats: { bytesRead, charsExtracted: 0, truncated: false, durationMs },
     };
   }
-
   const norm = normalizeAndCapText(c.out, limits.maxChars);
+  const truncated = norm.truncated || c.outputCapped;
+  const unbalanced = c.stack.length > 0 || c.unmatchedClose;
   const warnings: string[] = [];
-  if (norm.truncated) warnings.push(`Output truncated at maxChars (${limits.maxChars}).`);
+  if (truncated) warnings.push(`Output truncated at maxChars (${limits.maxChars}).`);
+  if (unbalanced) warnings.push("RTF group braces are unbalanced.");
   return {
-    ok: true,
-    format: "rtf",
-    status: "extracted",
-    reviewRequired: norm.truncated,
-    warnings,
-    text: norm.text,
-    stats: {
-      bytesRead: buf.length,
-      charsExtracted: norm.text.length,
-      truncated: norm.truncated,
-      durationMs: Math.max(0, performance.now() - startMs),
-    },
+    ok: true, format: "rtf", status: unbalanced ? "partial" : "extracted",
+    reviewRequired: truncated || unbalanced, warnings, text: norm.text,
+    stats: { bytesRead, charsExtracted: norm.text.length, truncated, durationMs },
   };
 }
