@@ -8,7 +8,7 @@ Zero-dependency, hardened text extractor for legacy Office (`.doc`, `.xls`, `.pp
 
 ## Why
 
-Legacy Office binaries and OpenDocument archives are common in accounting, legal, and archival workflows — and notoriously hostile to naive parsers. `sovereign-legacy-office-extract` parses OLE2 CFBF containers, Word 97-2003 FIB + CLX piece tables, Excel BIFF8 workbooks, PowerPoint binary record trees, RTF state machines, and OpenDocument ZIP/XML archives clean-room using only Node.js built-ins (`node:zlib`, `node:fs`).
+Legacy Office binaries and OpenDocument archives are common in accounting, legal, and archival workflows, and notoriously hostile to naive parsers. `sovereign-legacy-office-extract` parses OLE2 CFBF containers, Word 97-2003 FIB + CLX piece tables, Excel BIFF8 workbooks, PowerPoint binary record trees, RTF state machines, and OpenDocument ZIP/XML archives clean-room using only Node.js built-ins (`node:zlib`, `node:fs`).
 
 Every extraction returns a deterministic, bounded result contract (`extracted`, `partial`, `encrypted`, `unsupported`, or `rejected`) with explicit `reviewRequired` flags and configurable safety caps.
 
@@ -26,9 +26,9 @@ Every extraction returns a deterministic, bounded result contract (`extracted`, 
 
 Seeded stress-test (`npm run benchmark`) across **1,800** genuine and hostile files (1,050 valid across all 7 formats + 750 hostile/mismatch across 8 attack classes):
 
-- **Throughput**: **29,397 files/sec** (61.2 ms total)
-- **Latency**: p50 **0.017 ms** | p95 **0.049 ms** | p99 **0.158 ms**
-- **Peak RSS**: 104.4 MiB | **Unhandled crashes**: **0**
+- **Throughput**: **23,330 files/sec** (77.2 ms total)
+- **Latency**: p50 **0.021 ms** | p95 **0.065 ms** | p99 **0.26 ms**
+- **Peak RSS**: 96.1 MiB | **Unhandled crashes**: **0**
 - **Hostile detections**: 100 FAT cycles, 100 RTF brace bombs, 100 ODS billion-cell bombs, 100 XXE/entity bombs, 75 ZIP bombs, 100 encrypted containers, 100 damaged-CLX partial fallbacks, and 75 disguised OOXML/PDF mismatches.
 
 See the full reproducible report in [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
@@ -101,9 +101,9 @@ if (result.ok) {
 
 Part of the zero-dependency document pipeline at [github.com/ShatteredSovereign](https://github.com/ShatteredSovereign):
 
-- [`sovereign-file-intake`](https://github.com/ShatteredSovereign/sovereign-file-intake) — magic-byte sniffing, polyglot & mismatch routing
-- [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract) — modern `.docx`, `.xlsx`, `.pptx` extraction
-- [`sovereign-pdf-extract`](https://github.com/ShatteredSovereign/sovereign-pdf-extract) — hardened PDF text extraction
+- [`sovereign-file-intake`](https://github.com/ShatteredSovereign/sovereign-file-intake): magic-byte sniffing, polyglot & mismatch routing
+- [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): modern `.docx`, `.xlsx`, `.pptx` extraction
+- [`sovereign-pdf-extract`](https://github.com/ShatteredSovereign/sovereign-pdf-extract): hardened PDF text extraction
 
 ## Security & Contributing
 

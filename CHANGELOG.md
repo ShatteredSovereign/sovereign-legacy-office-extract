@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Aligned the README benchmark summary with the committed docs/BENCHMARK.md figures, and replaced em dashes in the README.
+
 - CLI command dispatch uses a `Map` so prototype-chain tokens (`constructor`, `__proto__`, `toString`) fail closed as unknown commands instead of throwing.
 - `extract` and `feedback` reject unknown flags; `--max-chars` accepts only canonical positive integers and requires a value.
 - RTF extraction records `maxChars` truncation even when trailing whitespace is trimmed, and reports unbalanced groups as `partial` with `reviewRequired`.
