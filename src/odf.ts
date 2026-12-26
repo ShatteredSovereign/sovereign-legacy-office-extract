@@ -11,11 +11,11 @@ import type { ZipArchive } from "./zip.js";
 
 export { detectHostileXmlProlog };
 
-const ODF_MIME_MAP: Record<string, LegacyFormat> = {
-  "application/vnd.oasis.opendocument.text": "odt",
-  "application/vnd.oasis.opendocument.spreadsheet": "ods",
-  "application/vnd.oasis.opendocument.presentation": "odp",
-};
+const ODF_MIME_MAP: ReadonlyMap<string, LegacyFormat> = new Map<string, LegacyFormat>([
+  ["application/vnd.oasis.opendocument.text", "odt"],
+  ["application/vnd.oasis.opendocument.spreadsheet", "ods"],
+  ["application/vnd.oasis.opendocument.presentation", "odp"],
+]);
 
 
 interface OdsState {
@@ -157,8 +157,8 @@ export function detectOdfFormat(archive: ZipArchive): LegacyFormat | null {
     const mimeRes = archive.readEntry("mimetype");
     if (mimeRes.ok) {
       const mime = new TextDecoder("utf-8").decode(mimeRes.data).trim();
-      const mapped = ODF_MIME_MAP[mime];
-      if (mapped) return mapped;
+      const mapped = ODF_MIME_MAP.get(mime);
+      if (mapped !== undefined) return mapped;
     }
   }
   if (archive.hasEntry("content.xml") && archive.hasEntry("META-INF/manifest.xml")) return "odt";

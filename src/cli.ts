@@ -49,12 +49,44 @@ function parseFlagValue(args: readonly string[], flag: string): string | undefin
   return eq ? eq.slice(prefix.length) : undefined;
 }
 
+function flagPresent(args: readonly string[], flag: string): boolean {
+  return args.some((a) => a === flag || a.startsWith(`${flag}=`));
+}
+
+function parsePositiveIntToken(raw: string): number | undefined {
+  if (!/^[1-9][0-9]*$/.test(raw)) return undefined;
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) return undefined;
+  return parsed;
+}
+
 function parseMaxChars(args: readonly string[]): { readonly ok: true; readonly value?: number } | { readonly ok: false } {
+  if (!flagPresent(args, "--max-chars")) return { ok: true };
   const raw = parseFlagValue(args, "--max-chars");
-  if (raw === undefined) return { ok: true };
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) return { ok: false };
+  if (raw === undefined || raw.startsWith("-")) return { ok: false };
+  const parsed = parsePositiveIntToken(raw);
+  if (parsed === undefined) return { ok: false };
   return { ok: true, value: parsed };
+}
+
+function isKnownFlag(arg: string, boolFlags: ReadonlySet<string>, valueFlags: ReadonlySet<string>): boolean {
+  if (boolFlags.has(arg) || valueFlags.has(arg)) return true;
+  const eq = arg.indexOf("=");
+  return eq > 0 && valueFlags.has(arg.slice(0, eq));
+}
+
+function findUnknownFlag(
+  args: readonly string[],
+  boolFlags: ReadonlySet<string>,
+  valueFlags: ReadonlySet<string>,
+): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] ?? "";
+    if (!arg.startsWith("-")) continue;
+    if (!isKnownFlag(arg, boolFlags, valueFlags)) return arg;
+    if (valueFlags.has(arg)) i++;
+  }
+  return undefined;
 }
 
 async function maybeEmitHint(
@@ -83,7 +115,15 @@ async function executeExtract(filePath: string, maxChars: number | undefined, js
   }
 }
 
+const EXTRACT_BOOL_FLAGS = new Set(["--json"]);
+const EXTRACT_VALUE_FLAGS = new Set(["--max-chars"]);
+
 async function runExtractCmd(args: readonly string[], io: CliIo): Promise<number> {
+  const unknown = findUnknownFlag(args, EXTRACT_BOOL_FLAGS, EXTRACT_VALUE_FLAGS);
+  if (unknown !== undefined) {
+    io.stderr(`Error: unknown option for extract: ${unknown}`);
+    return 2;
+  }
   const maxCharsRes = parseMaxChars(args);
   if (!maxCharsRes.ok) {
     io.stderr("Error: --max-chars must be a positive integer.");
@@ -120,7 +160,15 @@ async function runUpdateCmd(args: readonly string[], io: CliIo): Promise<number>
   return handleUpdateCommand("update", args, io);
 }
 
+const FEEDBACK_BOOL_FLAGS = new Set(["--bug", "--feature", "--json"]);
+const FEEDBACK_VALUE_FLAGS = new Set(["--title", "--summary", "--logs"]);
+
 function runFeedbackCmd(args: readonly string[], io: CliIo): number {
+  const unknown = findUnknownFlag(args, FEEDBACK_BOOL_FLAGS, FEEDBACK_VALUE_FLAGS);
+  if (unknown !== undefined) {
+    io.stderr(`Error: unknown option for feedback: ${unknown}`);
+    return 2;
+  }
   const isBug = args.includes("--bug");
   const isFeature = args.includes("--feature");
   if (isBug === isFeature) {
@@ -153,12 +201,13 @@ function runFeedbackCmd(args: readonly string[], io: CliIo): number {
  */
 const HELP_CMDS = new Set(["-h", "--help", "help"]);
 const VERSION_CMDS = new Set(["-v", "--version"]);
-const CMD_TABLE: Readonly<Record<string, (args: readonly string[], io: CliIo) => Promise<number> | number>> = {
-  extract: runExtractCmd,
-  "check-update": runCheckUpdateCmd,
-  update: runUpdateCmd,
-  feedback: runFeedbackCmd,
-};
+type CliHandler = (args: readonly string[], io: CliIo) => Promise<number> | number;
+const CMD_TABLE: ReadonlyMap<string, CliHandler> = new Map<string, CliHandler>([
+  ["extract", runExtractCmd],
+  ["check-update", runCheckUpdateCmd],
+  ["update", runUpdateCmd],
+  ["feedback", runFeedbackCmd],
+]);
 
 /** Parse CLI arguments and run extraction, update check, or feedback commands. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
@@ -174,7 +223,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     io.stdout(PACKAGE_VERSION);
     return 0;
   }
-  const handler = CMD_TABLE[cmd];
+  const handler = CMD_TABLE.get(cmd);
   if (handler !== undefined) return handler(argv.slice(1), io);
 
   io.stderr(`Unknown command: ${cmd}. Run with --help for usage.`);
