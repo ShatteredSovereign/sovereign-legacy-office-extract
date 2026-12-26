@@ -34,18 +34,19 @@ function readMiniStream(req: MiniStreamRequest): Uint8Array | null {
   const maxSectors = Math.min(Math.ceil(req.entry.size / req.miniSectorSize) + 2, req.limits.maxOleSectors);
   const walked = walkChain(req.miniFat, req.entry.startSector, maxSectors);
   if (walked.error) return null;
-  const cap = Math.min(req.entry.size, walked.chain.length * req.miniSectorSize, req.limits.maxOleStreamBytes);
-  const out = new Uint8Array(cap);
+  const needed = Math.min(req.entry.size, req.limits.maxOleStreamBytes);
+  if (walked.chain.length * req.miniSectorSize < needed) return null;
+  const out = new Uint8Array(needed);
   let written = 0;
   for (const msid of walked.chain) {
-    if (written >= cap) break;
+    if (written >= needed) break;
     const off = msid * req.miniSectorSize;
-    if (off >= req.miniContainer.length) break;
-    const avail = Math.min(req.miniSectorSize, req.miniContainer.length - off, cap - written);
+    if (off + req.miniSectorSize > req.miniContainer.length) return null;
+    const avail = Math.min(req.miniSectorSize, needed - written);
     out.set(req.miniContainer.subarray(off, off + avail), written);
     written += avail;
   }
-  return out.subarray(0, written);
+  return out;
 }
 
 function loadRootMiniContainer(
@@ -98,7 +99,8 @@ function readContainerStream(ctx: StreamReaderCtx, name: string): Uint8Array | n
   const walked = walkChain(ctx.fat, entry.startSector, maxSectors);
   if (walked.error) return null;
   const raw = readSectors(ctx.buf, walked.chain, ctx.header.sectorSize, entry.size);
-  return raw.error ? null : raw.data;
+  if (raw.error || raw.data.length < entry.size) return null;
+  return raw.data;
 }
 
 interface LoadedOle2Tables {
@@ -110,6 +112,9 @@ interface LoadedOle2Tables {
 function loadOle2Tables(buf: Uint8Array, limits: ResolvedLimits): LoadedOle2Tables | { readonly reason: string } {
   const header = parseHeader(buf);
   if (typeof header === "string") return { reason: header };
+  if (buf.length % header.sectorSize !== 0) {
+    return { reason: "OLE2 file truncated (incomplete trailing sector)." };
+  }
   const difat = collectFatSectorIds(buf, header, limits);
   if (difat.error) return { reason: difat.error };
   const fatRes = buildFatTable(buf, difat.ids, header.sectorSize, limits);
