@@ -1,5 +1,5 @@
 /**
- * Manual npm registry update check for sovereign-legacy-office-extract.
+ * Manual npm registry lookup used only by the explicit `update` command.
  *
  * @packageDocumentation
  */
@@ -85,7 +85,7 @@ async function parseRegistryResponse(response: Response, currentVersion: string)
 }
 
 /**
- * Manual-only npm registry update check. Never called automatically.
+ * Manual-only npm registry lookup for explicit `update`. Never called automatically.
  */
 export async function checkUpdate(options: CheckUpdateOptions = {}): Promise<CheckUpdateResult> {
   const currentVersion = options.currentVersion ?? PACKAGE_VERSION;

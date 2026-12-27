@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/sovereign-legacy-office-extract.svg)](https://www.npmjs.com/package/sovereign-legacy-office-extract)
 
-Zero-dependency, hardened text extractor for legacy Office (`.doc`, `.xls`, `.ppt`), `.rtf`, and OpenDocument (`.odt`, `.ods`, `.odp`) files in Node.js.
+Zero-dependency, hardened text extractor for legacy Office (`.doc`, `.xls`, `.ppt`), `.rtf`, and OpenDocument (`.odt`, `.ods`, `.odp`) files in Node.js. Part of the Sovereign Suite for **Grok Build**. This package is **BYOK-only** (Bring Your Own Key): it never ships a model, never stores provider keys, and never performs inference.
 
 ![Terminal demo of sovereign-legacy-office-extract](docs/demo.gif)
 
@@ -56,10 +56,16 @@ sovereign-legacy-office-extract extract report.doc
 # Machine-readable JSON output with character cap
 sovereign-legacy-office-extract extract ledger.xls --json --max-chars 50000
 
-# Manual-only npm update check (never runs automatically)
+# Offline, user-initiated changelog comparison (never runs automatically; no network)
 sovereign-legacy-office-extract check-update
+sovereign-legacy-office-extract check-update --changelog ./CHANGELOG.md --from 0.1.0 --to 0.2.0
+sovereign-legacy-office-extract check-update --manifest ./releases.json --json
 
-# Explicit opt-in self-update (global installs only; local/npx prints the exact upgrade command)
+# Dismissible first-launch What's New (state path is user-chosen and must be a safe local file)
+sovereign-legacy-office-extract whats-new --state ~/.config/sovereign-legacy-office-extract/whats-new.json
+sovereign-legacy-office-extract whats-new --dismiss --state ~/.config/sovereign-legacy-office-extract/whats-new.json
+
+# Explicit opt-in npm self-update (global installs only; local/npx prints the exact upgrade command)
 sovereign-legacy-office-extract update --dry-run
 sovereign-legacy-office-extract update
 
@@ -96,6 +102,12 @@ if (result.ok) {
 - Password-encrypted Office/ODF files are detected and returned as `status: "encrypted"` with `reviewRequired: true`; decryption is intentionally out of scope.
 - Word 95 (`.doc`) and Excel BIFF5 (`.xls`) are not reconstructed beyond bounded fallback/rejection.
 - Embedded macros, OLE objects, images, and charts are not executed or OCR'd.
+
+## Sovereign Suite, Grok Build, and BYOK
+
+This extractor is a Sovereign Suite document tool for **Grok Build**. It is **BYOK-only**: callers bring their own provider key when they use a model elsewhere in the suite. `sovereign-legacy-office-extract` itself only extracts text. It does not call a model, does not phone home on startup, and does not auto-fetch updates.
+
+`check-update` and `whats-new` are strictly user-initiated and offline. They read local `CHANGELOG.md` (or a path you pass) and, for What's New, a state file you choose. Vault, secret, symlink, and file-as-parent state paths are refused.
 
 ## Sovereign Document Suite
 

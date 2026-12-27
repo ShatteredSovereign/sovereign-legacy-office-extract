@@ -20,6 +20,17 @@ try {
   if (fb.includes("secret123") || fb.includes("/home/bob")) {
     throw new Error("Feedback redaction failed in smoke test");
   }
+  const notes = execFileSync(process.execPath, [bin, "check-update", "--from", "0.0.0", "--to", "0.2.0"], { encoding: "utf8" });
+  if (!notes.includes("Features") || !notes.includes("Tax-law updates")) {
+    throw new Error("Offline check-update smoke failed: " + notes);
+  }
+  try {
+    execFileSync(process.execPath, [bin, "check-update", "--bogus"], { encoding: "utf8" });
+    throw new Error("Unknown flag should have failed");
+  } catch (err) {
+    const status = err && typeof err === "object" && "status" in err ? err.status : undefined;
+    if (status !== 2) throw new Error("Unknown flag must exit 2");
+  }
   console.log("Smoke test passed:", parsed.format, parsed.status, parsed.stats.charsExtracted, "chars");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

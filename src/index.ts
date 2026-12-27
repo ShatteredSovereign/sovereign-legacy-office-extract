@@ -4,6 +4,27 @@
  * @packageDocumentation
  */
 export { checkUpdate, isNewerVersion, type CheckUpdateOptions } from "./checkUpdate.js";
+export {
+  computeChangelogDelta,
+  formatChangelogDelta,
+  changelogDeltaHasNotes,
+  type ChangelogDelta,
+  type ChangelogDeltaFormat,
+} from "./changelogDelta.js";
+export {
+  parseChangelogMarkdown,
+  parseReleaseManifest,
+  normalizeVersion,
+  compareSemver,
+  type ChangelogRelease,
+} from "./changelogParse.js";
+export { assertSafeLocalPath, classifyUnsafePath, type SafePathResult } from "./safePath.js";
+export {
+  markVersionSeen,
+  readLastSeenVersion,
+  resolveWhatsNewStatePath,
+  shouldShowWhatsNew,
+} from "./whatsNewState.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
 export { cp1252ByteToChar, decodeCp1252, decodeUtf16Le, normalizeAndCapText } from "./encoding.js";
 export { extractBuffer, extractFile } from "./extract.js";

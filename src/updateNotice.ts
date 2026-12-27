@@ -3,7 +3,7 @@
  *
  * The release date is baked into the build. When a build is more than
  * {@link BUILD_AGE_HINT_DAYS} days old, interactive terminals get one neutral
- * stderr line suggesting the manual `check-update` command. The hint makes
+ * stderr line suggesting the manual offline `check-update` command. The hint makes
  * zero network calls, starts no background watcher, and writes no state file.
  * It is strictly suppressed when stderr is not a TTY, in CI, with `--json`,
  * with `--quiet`, or when `NO_UPDATE_NOTIFIER` is set.
@@ -86,6 +86,6 @@ export function buildAgeHintLine(input: BuildAgeHintInput): string | null {
   if (age === null || age <= BUILD_AGE_HINT_DAYS) return null;
   return (
     `Note: ${input.toolName} ${input.version} is over ${String(BUILD_AGE_HINT_DAYS)} days old. ` +
-    `Run "${input.toolName} check-update" to check npm.`
+    `Run "${input.toolName} check-update" to review local release notes.`
   );
 }

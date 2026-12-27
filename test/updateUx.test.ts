@@ -269,17 +269,21 @@ describe("CLI check-update and update subcommands", () => {
     };
   }
 
-  it("rejects unknown flags and --dry-run without --apply", async () => {
+  it("rejects unknown flags on offline check-update and update", async () => {
     const r1 = makeIo({});
     expect(await runCli(["check-update", "--bogus"], r1.io)).toBe(2);
     expect(r1.err.join("")).toContain("Unknown option");
 
     const r2 = makeIo({});
-    expect(await runCli(["check-update", "--dry-run"], r2.io)).toBe(2);
-    expect(r2.err.join("")).toContain("--dry-run requires --apply");
+    expect(await runCli(["check-update", "--apply"], r2.io)).toBe(2);
+    expect(r2.err.join("")).toContain("Unknown option");
+
+    const r3 = makeIo({});
+    expect(await runCli(["update", "--apply"], r3.io)).toBe(2);
+    expect(r3.err.join("")).toContain("Unknown option");
   });
 
-  it("supports update --dry-run, update --json, check-update --apply on global and local installs, and failure paths", async () => {
+  it("supports update --dry-run, update --json on global and local installs, and failure paths", async () => {
     const calls: Array<{ file: string; args: readonly string[] }> = [];
     const runner: CommandRunner = (file, args) => {
       calls.push({ file, args });
@@ -300,7 +304,7 @@ describe("CLI check-update and update subcommands", () => {
       scriptPath: "/usr/local/lib/node_modules/sovereign-legacy-office-extract/dist/bin.js",
       commandRunner: runner,
     });
-    expect(await runCli(["check-update", "--apply", "--json"], applied.io)).toBe(0);
+    expect(await runCli(["update", "--json"], applied.io)).toBe(0);
     const parsed = JSON.parse(applied.out.join("")) as { update?: { applied: boolean; installMode: string } };
     expect(parsed.update?.applied).toBe(true);
     expect(parsed.update?.installMode).toBe("global-npm");
@@ -338,7 +342,19 @@ describe("CLI check-update and update subcommands", () => {
         throw new Error("offline");
       }) as unknown as typeof fetch,
     });
-    expect(await runCli(["check-update"], netErr.io)).toBe(1);
+    expect(await runCli(["update"], netErr.io)).toBe(1);
     expect(netErr.err.join("")).toContain("offline");
+  });
+
+  it("keeps check-update offline even when fetch would throw", async () => {
+    const offline = makeIo({
+      fetchImpl: (async () => {
+        throw new Error("offline");
+      }) as unknown as typeof fetch,
+    });
+    expect(await runCli(["check-update", "--from", "0.0.0", "--to", "0.2.0"], offline.io)).toBe(0);
+    expect(offline.out.join("")).toContain("Features");
+    expect(offline.out.join("")).toContain("Tax-law updates");
+    expect(offline.err.join("")).toBe("");
   });
 });
