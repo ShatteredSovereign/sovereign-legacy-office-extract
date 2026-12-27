@@ -27,9 +27,12 @@ npm run smoke
 | `src/extract.ts` | Format detection, symlink-safe file reading, and unified extraction entry points. |
 | `src/crossHints.ts` | Neutral stderr diagnostic cross-hints on real mismatch error paths only. |
 | `src/feedback.ts` | Secret/path redaction and pre-filled GitHub issue URL builder. |
-| `src/checkUpdate.ts` | Manual-only npm registry update check. |
+| `src/checkUpdate.ts` | Library npm registry lookup used only by explicit `update`. |
+| `src/changelogParse.ts`, `src/changelogDelta.ts`, `src/changelogLoad.ts` | Offline Keep a Changelog parser, multi-version delta, and local file load. |
+| `src/whatsNewState.ts`, `src/whatsNewCli.ts`, `src/safePath.ts` | Dismissible What's New state and vault/symlink/file-as-parent path guards. |
 | `src/format.ts` | Deterministic text and JSON formatters. |
-| `src/cli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
+| `src/cli.ts`, `src/bin.ts`, `src/cliIo.ts` | Argument parsing, command dispatch, shared I/O, and executable entry point. |
+| `src/checkUpdateCli.ts`, `src/whatsNewCli.ts` | Offline `check-update` and dismissible `whats-new` commands. |
 
 ## Standards
 

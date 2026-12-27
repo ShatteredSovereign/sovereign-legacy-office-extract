@@ -4,8 +4,8 @@
 
 ## Layer Rules
 
-- **Library core (`src/index.ts`, `src/extract.ts`, `src/ole2.ts`, `src/zip.ts`, `src/doc.ts`, `src/xls*.ts`, `src/ppt.ts`, `src/rtf.ts`, `src/odf*.ts`, `src/encoding.ts`, `src/format.ts`, `src/crossHints.ts`, `src/checkUpdate.ts`, `src/feedback.ts`, `src/types.ts`)**: Pure library modules. Never import `src/cli.ts` or call `process.exit()`.
-- **CLI shell (`src/cli.ts`, `src/bin.ts`)**: Argument parsing, I/O, exit codes, and executable entry point.
+- **Library core (`src/index.ts`, `src/extract.ts`, `src/ole2.ts`, `src/zip.ts`, `src/doc.ts`, `src/xls*.ts`, `src/ppt.ts`, `src/rtf.ts`, `src/odf*.ts`, `src/encoding.ts`, `src/format.ts`, `src/crossHints.ts`, `src/checkUpdate.ts`, `src/changelog*.ts`, `src/whatsNewState.ts`, `src/safePath.ts`, `src/feedback.ts`, `src/types.ts`)**: Pure library modules. Never import `src/cli.ts` or call `process.exit()`.
+- **CLI shell (`src/cli.ts`, `src/bin.ts`, `src/checkUpdateCli.ts`, `src/whatsNewCli.ts`, `src/updateCommand.ts`)**: Argument parsing, I/O, exit codes, and executable entry point. `check-update` and `whats-new` are offline and user-initiated.
 
 ## Data Flow
 

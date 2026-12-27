@@ -1,5 +1,5 @@
 /**
- * CLI handlers for `check-update`, `check-update --apply`, and `update`.
+ * CLI handler for explicit opt-in npm `update`. Never runs on startup.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,7 @@ import type { CheckUpdateResult } from "./types.js";
 
 export type { CommandRunner } from "./selfUpdate.js";
 
-/** Process I/O subset needed by the update commands. */
+/** Process I/O subset needed by the update command. */
 export interface UpdateIo {
   readonly stdout: (chunk: string) => void;
   readonly stderr: (chunk: string) => void;
@@ -28,24 +28,20 @@ export interface UpdateIo {
 }
 
 const PACKAGE_NAME = "sovereign-legacy-office-extract";
-const ALLOWED_FLAGS = new Set(["--json", "--apply", "--dry-run", "--quiet"]);
+const ALLOWED_FLAGS = new Set(["--json", "--dry-run", "--quiet"]);
 
 interface UpdateFlags {
   readonly json: boolean;
-  readonly apply: boolean;
   readonly dryRun: boolean;
   readonly error?: string;
 }
 
-function parseUpdateFlags(command: string, args: readonly string[]): UpdateFlags {
+function parseUpdateFlags(args: readonly string[]): UpdateFlags {
   const unknown = args.find((a) => !ALLOWED_FLAGS.has(a));
   const flags = new Set(args);
   const base = { json: flags.has("--json"), dryRun: flags.has("--dry-run") };
-  if (unknown !== undefined) return { ...base, apply: false, error: `Unknown option for ${command}: ${unknown}` };
-  if (command === "check-update" && base.dryRun && !flags.has("--apply")) {
-    return { ...base, apply: false, error: "--dry-run requires --apply (or use the update command)" };
-  }
-  return { ...base, apply: command === "update" || flags.has("--apply") };
+  if (unknown !== undefined) return { ...base, error: `Unknown option for update: ${unknown}` };
+  return base;
 }
 
 function detectMode(io: UpdateIo): { readonly mode: InstallMode; readonly scriptPath: string | undefined } {
@@ -96,16 +92,15 @@ function reportNoChange(result: CheckUpdateResult, flags: UpdateFlags, io: Updat
 }
 
 /**
- * Handle `check-update [--apply] [--dry-run] [--json]` and `update [--dry-run] [--json]`.
- * Queries npm only because the user explicitly ran one of these commands.
+ * Handle `update [--dry-run] [--json]`. Queries npm only because the user
+ * explicitly ran this command. `check-update` is a separate offline changelog command.
  */
 export async function handleUpdateCommand(
-  command: "check-update" | "update",
   args: readonly string[],
   io: UpdateIo,
   version: string = PACKAGE_VERSION,
 ): Promise<number> {
-  const flags = parseUpdateFlags(command, args);
+  const flags = parseUpdateFlags(args);
   if (flags.error !== undefined) {
     io.stderr(`${flags.error}`);
     return 2;
@@ -114,6 +109,6 @@ export async function handleUpdateCommand(
     currentVersion: version,
     ...(io.fetchImpl !== undefined ? { fetchImpl: io.fetchImpl } : {}),
   });
-  const canApply = flags.apply && result.status !== "error" && result.updateAvailable;
+  const canApply = result.status !== "error" && result.updateAvailable;
   return canApply ? finishApply(result, flags, io) : reportNoChange(result, flags, io);
 }
